@@ -163,3 +163,55 @@ func appClientPID6(table []byte, c, s netip.AddrPort) uint32 {
 	}
 	return found
 }
+
+// A saved FACEIT launcher/older app-* binary may not be the running parent
+// of Qt/CEF's network helper. Identify the expected main EXE from the helper's
+// actual version directory; ancestry, on-disk identity and TCP ownership still
+// have to be proved separately. Never accept arbitrary sibling executables.
+func runtimeFaceitAnchor(owner, local string) string {
+	if local == "" || !validRouteAppPath(owner) || !validRouteAppPath(local+`\probe.exe`) {
+		return ""
+	}
+	pre := local + `\`
+	if len(owner) <= len(pre) || !strings.EqualFold(pre, owner[:len(pre)]) {
+		return ""
+	}
+	dirs := strings.Split(owner[len(pre):], `\`)
+	base := 0
+	if strings.EqualFold(dirs[0], "Programs") {
+		base = 1
+	}
+	if len(dirs) < base+3 || !strings.EqualFold(dirs[base], "FACEIT") {
+		return ""
+	}
+	v, ok := strings.CutPrefix(strings.ToLower(dirs[base+1]), "app-")
+	if !ok || !validDiscordVersion(v) {
+		return ""
+	}
+	anchor := owner[:len(pre)] + strings.Join(dirs[:base+2], `\`) + `\FACEIT.exe`
+	if !embeddedHelper(owner, anchor) {
+		return ""
+	}
+	return anchor
+}
+
+func rendererAnchors(owner string, selected []string, local string) []string {
+	var out []string
+	anchor := runtimeFaceitAnchor(owner, local)
+	key := ""
+	if anchor != "" {
+		key = faceitProductKey(anchor, local)
+	}
+	for _, path := range selected {
+		if embeddedHelper(owner, path) {
+			out = append(out, path)
+		}
+		if key != "" && faceitProductKey(path, local) == key {
+			if path != anchor {
+				out = append(out, anchor)
+			}
+			key = "" // At most one inferred candidate per socket.
+		}
+	}
+	return out
+}

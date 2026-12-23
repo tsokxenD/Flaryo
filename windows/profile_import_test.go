@@ -167,7 +167,7 @@ func TestProfileProviderUsage(t *testing.T) {
 
 func TestSubscriptionHTTPSFixture(t *testing.T) {
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != "GET" || r.URL.Path != "/fixture" || r.Header.Get("User-Agent") != "Emberlane subscription importer" {
+		if r.Method != "GET" || r.URL.Path != "/fixture" || r.Header.Get("User-Agent") != "Flaryo subscription importer" {
 			t.Error("unexpected subscription request")
 		}
 		w.Header().Set("profile-title", "base64:"+base64.StdEncoding.EncodeToString([]byte("Fixture title\nNot a title")))

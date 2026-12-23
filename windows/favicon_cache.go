@@ -215,6 +215,29 @@ func (s *siteIcons) refresh(raw string) error {
 	defer s.mu.Unlock()
 	return s.enqueue(h, true)
 }
+
+// Check the live routing scope before each request, redirect and pinned dial.
+// A wildcard may fetch its own asset subdomains; an exact rule never silently
+// opts in another domain. No aggregate icon or tracking service is consulted.
+func (s *siteIcons) jobAllows(j iconJob, dest string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a, ok := s.allowed[j.h]
+	if !ok || a.seq != j.seq || j.ctx.Err() != nil || !iconOriginFamily(j.h, dest) {
+		return false
+	}
+	for h := dest; ; {
+		if rule, exists := s.allowed[h]; exists && (h == dest || rule.sub) {
+			return true
+		}
+		_, tail, found := strings.Cut(h, ".")
+		if !found {
+			return false
+		}
+		h = tail
+	}
+}
+
 func (s *siteIcons) work(j iconJob) {
 	defer func() { s.mu.Lock(); s.pumpLocked(); s.mu.Unlock() }()
 	if j.ctx.Err() != nil {
@@ -223,23 +246,7 @@ func (s *siteIcons) work(j iconJob) {
 	ctx, cancel := context.WithTimeout(j.ctx, 10*time.Second)
 	defer cancel()
 	check := func(dest string) bool {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		a, ok := s.allowed[j.h]
-		if !ok || a.seq != j.seq || ctx.Err() != nil {
-			return false
-		}
-		if dest == j.h {
-			return true
-		}
-		if dest != "www."+j.h {
-			return false
-		}
-		if a.sub {
-			return true
-		}
-		_, ok = s.allowed[dest]
-		return ok
+		return ctx.Err() == nil && s.jobAllows(j, dest)
 	}
 	var b []byte
 	var e error

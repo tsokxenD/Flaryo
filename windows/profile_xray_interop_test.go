@@ -18,7 +18,7 @@ import (
 )
 
 // This interop check communicates only with synthetic, ephemeral loopback
-// endpoints. The fixture server's private key is not used by Emberlane.
+// endpoints. The fixture server's private key is not used by Flaryo.
 func TestProfileLocalXrayTLSRoundTrip(t *testing.T) {
 	bin := os.Getenv("EMBER_XRAY")
 	if bin == "" {
@@ -83,7 +83,7 @@ func TestProfileLocalXrayTLSRoundTrip(t *testing.T) {
 		t.Fatal(e)
 	}
 	// Trust only a test fixture via the process trust configuration. The
-	// generated Emberlane client config retains normal peer verification.
+	// generated Flaryo client config retains normal peer verification.
 	clientCfg = bytes.Replace(clientCfg, []byte(`"loglevel":"none"`), []byte(`"loglevel":"warning"`), 1)
 	launch(clientCfg, append(os.Environ(), "SSL_CERT_FILE="+certPath))
 	// The server ends this test request with its built-in HTTP deny response.

@@ -178,7 +178,7 @@ func getProfileResponse(ctx context.Context, client *http.Client, u *url.URL) (s
 	if e != nil {
 		return "", nil, nil, errors.New("Некорректная ссылка подписки.")
 	}
-	req.Header.Set("User-Agent", "Emberlane subscription importer")
+	req.Header.Set("User-Agent", "Flaryo subscription importer")
 	req.Header.Set("Accept", "application/json, text/plain, */*")
 	res, e := client.Do(req)
 	if e != nil {
@@ -382,7 +382,7 @@ func stashImportLink(root, target string) error {
 	_, ew := f.Write(v)
 	ec := f.Close()
 	if ew != nil || ec != nil {
-		return errors.New("Не удалось передать ссылку в Emberlane.")
+		return errors.New("Не удалось передать ссылку в Flaryo.")
 	}
 	return atomicSettingsReplace(f.Name(), filepath.Join(root, "pending-import.dat"))
 }

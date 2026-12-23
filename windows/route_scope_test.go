@@ -77,8 +77,32 @@ func TestFaceitDirectLiveDomainScopes(t *testing.T) {
 	if _, e := a.toggleSite("api.faceit.com"); e == nil {
 		t.Fatal("overlay removed a broader rule")
 	}
+	// A FACEIT web shortcut must add the explicitly displayed first-party
+	// resource hosts via the same API used by the app, without changing
+	// existing exact/wildcard semantics or routing lookalike CDNs directly.
+	for _, h := range []string{"cdn-frontend.faceit-cdn.net", "assets.faceit-cdn.net"} {
+		check(h, "proxy")
+	}
+	q := httptest.NewRequest("POST", a.origin+a.prefix+"api/action", strings.NewReader(`{"op":"applySetupRoutes","hosts":["*.faceit.com","cdn-frontend.faceit-cdn.net","assets.faceit-cdn.net"],"paths":[]}`))
+	q.Header.Set("Origin", a.origin)
+	q.Header.Set("X-Emberlane-Request", "1")
+	q.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	a.serve(w, q)
+	if w.Code != 200 {
+		t.Fatalf("explicit FACEIT host group: %d %s", w.Code, w.Body.String())
+	}
+	for _, h := range []string{"accounts.faceit.com", "www.faceit.com", "cdn-frontend.faceit-cdn.net", "assets.faceit-cdn.net"} {
+		check(h, "direct")
+	}
+	for _, h := range []string{"third-party-cdn.example", "arbitrary.faceit-cdn.net", "assets.faceit-cdn.net.example", "elsewhere.example"} {
+		check(h, "proxy")
+	}
 	set("*.faceit.com", false)
 	check("api.faceit.com", "proxy")
+	set("assets.faceit-cdn.net", false)
+	check("assets.faceit-cdn.net", "proxy")
+	check("cdn-frontend.faceit-cdn.net", "direct")
 }
 func TestScopedAppVersionsAndRenderer(t *testing.T) {
 	home := `C:\Users\Me\AppData\Local`

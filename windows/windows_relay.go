@@ -382,7 +382,7 @@ func (r *relay) forwardHTTP(w http.ResponseWriter, q *http.Request, h string, po
 		}
 	}
 	w.WriteHeader(resp.StatusCode)
-	if _, e = io.Copy(w, resp.Body); e != nil {
+	if _, e = io.Copy(w, resp.Body); e != nil || v.Context().Err() != nil {
 		// Headers/body may already be on the wire: do not frame a truncated page as a successful complete response.
 		panic(http.ErrAbortHandler)
 	}

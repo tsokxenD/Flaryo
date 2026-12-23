@@ -253,6 +253,7 @@ func TestSite124OpenDownloadsAndUpload(t *testing.T) {
 		body string
 	}
 	out := make(chan res, 3)
+	committed := make(chan struct{})
 	for path := range byPath {
 		go func(path string) {
 			host := "affected.test"
@@ -270,8 +271,22 @@ func TestSite124OpenDownloadsAndUpload(t *testing.T) {
 				return
 			}
 			defer resp.Body.Close()
+			var prefix string
+			if path == "/affected" {
+				if resp.StatusCode != 200 {
+					out <- res{path, fmt.Errorf("unexpected pre-edit status: %d", resp.StatusCode), ""}
+					return
+				}
+				var first [1]byte
+				if _, e = io.ReadFull(resp.Body, first[:]); e != nil {
+					out <- res{path, e, ""}
+					return
+				}
+				prefix = string(first[:])
+				close(committed)
+			}
 			b, e := io.ReadAll(resp.Body)
-			out <- res{path, e, string(b)}
+			out <- res{path, e, prefix + string(b)}
 		}(path)
 	}
 	for _, f := range byPath {
@@ -280,6 +295,14 @@ func TestSite124OpenDownloadsAndUpload(t *testing.T) {
 		case <-time.After(2 * time.Second):
 			t.Fatal("upstream didn't start")
 		}
+	}
+	// Upstream flush is not a downstream commit barrier. Before the client sees
+	// any bytes a normal 503 is a valid complete response to a route switch.
+	// This test is specifically for an already-started 200 transfer.
+	select {
+	case <-committed:
+	case <-time.After(2 * time.Second):
+		t.Fatal("client never received the first body byte")
 	}
 	r.setExclusions([]Rule{{Host: "affected.test"}}, nil)
 	select {

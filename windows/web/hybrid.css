@@ -446,3 +446,33 @@ html[data-setup-underlay] #shell,html[data-setup-underlay] #rail{animation:setup
 .update-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}
 #update-card .pref-title{min-width:0}
 @media(max-width:650px){#update-card{flex-wrap:wrap}.update-actions{justify-content:flex-start}}
+
+/* Desktop preferences: primary tasks in reach; troubleshooting and domain details stay secondary. */
+[data-panel="prefs"]{container-type:inline-size}
+.prefs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:20px 32px}
+.prefs-group{min-width:0}
+.prefs-group-title{display:flex;align-items:center;gap:9px;margin:0;padding:0 0 9px;border-bottom:1px solid var(--line);font:700 16px/1.4 Inter,"Segoe UI",sans-serif;letter-spacing:-.035em}
+.prefs-group-title>span{width:18px;height:18px;flex:none;color:var(--hot)}
+.prefs-group .pref-card{min-width:0;border:0;border-bottom:1px solid var(--line);padding:11px 0;gap:10px}
+.prefs-group .pref-title{min-width:0;flex:1}
+.prefs-group .pref-title h3{margin:0;font-size:14px;line-height:1.38;letter-spacing:-.02em;font-weight:650}
+.prefs-group .pref-title small{display:block;margin-top:2px;line-height:1.45;overflow-wrap:anywhere}
+.prefs-group .pref-switch,.prefs-group .outline{flex-shrink:0}
+.prefs-group .segments button{padding:6px 9px;font-size:12px}
+.prefs-group .update-actions{flex-wrap:wrap}
+.prefs-grid #update-card{align-items:flex-start;flex-wrap:wrap}
+.prefs-grid #update-card .pref-title{flex:1 1 150px}
+.prefs-more{border-bottom:1px solid var(--line);font-size:13px}
+.prefs-more>summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;min-height:38px;font-weight:600;color:var(--muted);width:fit-content}
+.prefs-more>summary::-webkit-details-marker{display:none}
+.prefs-more>summary::before{content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);margin:0 1px 0 2px;transition:transform 140ms ease}
+.prefs-more[open]>summary::before{transform:rotate(45deg)}
+.prefs-more>summary:hover,.prefs-more>summary:focus-visible{color:var(--ink)}
+.prefs-more>.prefs-more-body{padding:0 0 9px}
+.prefs-more-body .search-direct-card{margin:2px 0 0}
+.prefs-more-body .pref-card:last-child{border:0}
+[data-panel="prefs"]>.prefs-more{margin-top:12px}
+[data-panel="prefs"] .tray-note{margin-top:12px}
+[data-panel="prefs"] #revisit-welcome{margin:6px 0 0}
+@container(max-width:650px){.prefs-grid{grid-template-columns:minmax(0,1fr);gap:18px}}
+@container(max-width:345px){.prefs-group .pref-card{flex-wrap:wrap}.prefs-group .pref-card:has(#theme-pick){display:grid;grid-template-columns:minmax(0,1fr)}}

@@ -121,12 +121,12 @@ func loadSettings(root string) (Settings, error) {
 		return c, nil
 	}
 	if e != nil || len(b) > 200000 {
-		return c, errors.New("Не удалось прочитать настройки Emberlane.")
+		return c, errors.New("Не удалось прочитать настройки Flaryo.")
 	}
 	c.Schema = 0
 	c.UIRevision = 0
 	if json.Unmarshal(b, &c) != nil {
-		return c, errors.New("Настройки Emberlane повреждены.")
+		return c, errors.New("Настройки Flaryo повреждены.")
 	}
 	if c.Schema < 2 {
 		// Old rules meant the opposite: they were Tor inclusions. They must never become direct exclusions silently.
@@ -639,7 +639,7 @@ func startup() error {
 	noBrowser := flag.Bool("no-browser", false, "QA: no Windows desktop integration")
 	dataDir := flag.String("data-dir", "", "Override local storage directory")
 	readyFile := flag.String("ready-file", "", "QA: record private dashboard URL")
-	restore := flag.Bool("restore-proxy", false, "Restore system proxy if still owned by Emberlane")
+	restore := flag.Bool("restore-proxy", false, "Restore system proxy if still owned by Flaryo")
 	flag.Parse()
 	root := *dataDir
 	if root == "" {

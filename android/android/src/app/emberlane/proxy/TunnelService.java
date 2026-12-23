@@ -20,7 +20,7 @@ public final class TunnelService extends VpnService {
  public int onStartCommand(Intent i,int flags,int startId){
   if(i==null||STOP.equals(i.getAction())){halt(false,"Выключено");return START_NOT_STICKY;}
   if(fg||stopping)return START_NOT_STICKY;
-  try{NotificationManager nm=getSystemService(NotificationManager.class);nm.createNotificationChannel(new NotificationChannel(CHANNEL,"Подключение Emberlane",NotificationManager.IMPORTANCE_LOW));Notification n=notice("Подключение к прокси");if(Build.VERSION.SDK_INT>=34)startForeground(74,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);else startForeground(74,n);fg=true;}
+  try{NotificationManager nm=getSystemService(NotificationManager.class);nm.createNotificationChannel(new NotificationChannel(CHANNEL,"Подключение Flaryo",NotificationManager.IMPORTANCE_LOW));Notification n=notice("Подключение к прокси");if(Build.VERSION.SDK_INT>=34)startForeground(74,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);else startForeground(74,n);fg=true;}
   catch(RuntimeException e){transition("failed","Android не разрешил запустить сервис.");stopSelf();return START_NOT_STICKY;}
   tor=EmbeddedTor.get(this);retried=false;badChecks=0;final int rev=++generation;transition("connecting","Подключение к прокси");
   try{Routes.check(this,Routes.read(this));if(VpnService.prepare(this)!=null||!tor.available())throw new IOException();startChecked(rev,false);}
@@ -44,7 +44,7 @@ public final class TunnelService extends VpnService {
    if(rev!=generation)return;if(prepare(this)!=null)throw new IOException();
    JSONObject c=Routes.read(this);Routes.check(this,c);
    if(tun==null){
-    Builder b=new Builder().setSession("Emberlane").setMtu(1500).addAddress("198.18.0.1",30).addAddress("fd75:c345:a128::1",64).addRoute("0.0.0.0",0).addRoute("::",0).addDnsServer("198.18.0.2");
+    Builder b=new Builder().setSession("Flaryo").setMtu(1500).addAddress("198.18.0.1",30).addAddress("fd75:c345:a128::1",64).addRoute("0.0.0.0",0).addRoute("::",0).addDnsServer("198.18.0.2");
     Set<String> pkgs=Routes.installed(this,c);boolean allow="white".equals(Routes.cleanMode(c));RouteApply.apply(allow,getPackageName(),pkgs,id->{if(!Routes.eligible(this,id))return false;try{b.addAllowedApplication(id);return true;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return false;}},id->{if(!id.equals(getPackageName())&&!Routes.eligible(this,id))return false;try{b.addDisallowedApplication(id);return true;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){return false;}});
     if(rev!=generation)return;
     tun=b.establish();if(tun==null)throw new IOException();
@@ -79,6 +79,6 @@ public final class TunnelService extends VpnService {
  private Notification notice(String text){
   PendingIntent a=PendingIntent.getActivity(this,1,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
   PendingIntent b=PendingIntent.getService(this,2,new Intent(this,TunnelService.class).setAction(STOP),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-  return new Notification.Builder(this,CHANNEL).setContentTitle("Emberlane").setContentText(text).setSmallIcon(R.drawable.ember_mono).setOngoing(true).setContentIntent(a).addAction(new Notification.Action.Builder(null,"Отключить",b).build()).build();
+  return new Notification.Builder(this,CHANNEL).setContentTitle("Flaryo").setContentText(text).setSmallIcon(R.drawable.ember_mono).setOngoing(true).setContentIntent(a).addAction(new Notification.Action.Builder(null,"Отключить",b).build()).build();
  }
 }

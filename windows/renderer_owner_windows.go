@@ -69,14 +69,8 @@ func verifiedAppFile(x, y string) bool {
 	return ae == nil && be == nil && os.SameFile(a, b)
 }
 func bundledRendererDirect(pid uint32, owner string, allow []string) bool {
-	eligible := false
-	for _, p := range allow {
-		if embeddedHelper(owner, p) {
-			eligible = true
-			break
-		}
-	}
-	if !eligible || !arLocalExe(owner) {
+	anchors := rendererAnchors(owner, allow, routeLocalAppData())
+	if len(anchors) == 0 || !arLocalExe(owner) {
 		return false
 	}
 	snap, e := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
@@ -122,5 +116,5 @@ func bundledRendererDirect(pid uint32, owner string, allow []string) bool {
 		cache[id] = v
 		return v, true
 	}
-	return scopedRenderer(pid, owner, allow, lookup, verifiedAppFile)
+	return scopedRenderer(pid, owner, anchors, lookup, verifiedAppFile)
 }

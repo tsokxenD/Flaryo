@@ -210,7 +210,7 @@ func (s *ovState) makeTip(mod uintptr) {
 	ovSend.Call(h, 0x0418, 0, 420)
 }
 func (s *ovState) label() {
-	text := "Адрес недоступен. Домен можно добавить в Emberlane → Маршруты → Сайты."
+	text := "Адрес недоступен. Домен можно добавить в Flaryo → Маршруты → Сайты."
 	if s.host == "" && s.glyphHold.hold {
 		text = "Проверяем адрес вкладки…"
 	}
@@ -663,7 +663,7 @@ func startChromeOverlay(enabled func() bool, isDirect func(string) bool, toggle 
 			return
 		}
 		defer trayUnregisterClass.Call(uintptr(unsafe.Pointer(name)), mod)
-		h, _, _ := trayCreateWindow.Call(0x80000|0x08000000|0x00000008|0x00000080, uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(trayUTF16("Emberlane · маршрут сайта"))), 0x80000000, 0, 0, 28, 28, 0, 0, mod, 0)
+		h, _, _ := trayCreateWindow.Call(0x80000|0x08000000|0x00000008|0x00000080, uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(trayUTF16("Flaryo · маршрут сайта"))), 0x80000000, 0, 0, 28, 28, 0, 0, mod, 0)
 		if h == 0 {
 			return
 		}

@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 dir="$PWD"; root="$(cd .. && pwd)"
-kit="${1:-${ANDROID_KIT:-}}"; : "${kit:?Pass path to Emberlane Android kit}"
+kit="${1:-${ANDROID_KIT:-}}"; : "${kit:?Pass path to Flaryo Android kit}"
 kit="$(realpath "$kit")"
 tools="$(dirname "$(find "$kit" -name aapt2 -type f -print -quit)")"
 platform="$(find "$kit" -name android.jar -type f -print -quit)"
@@ -46,9 +46,9 @@ cp "$stage/base.apk" "$stage/unaligned.apk"
 (cd "$stage" && zip -q -6 -r "$stage/unaligned.apk" lib)
 "$tools/zipalign" -P 16 -f 4 "$stage/unaligned.apk" "$stage/aligned.apk"
 version="$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' "$manifest")"
-out="$root/dist/Emberlane-${version}-Android.apk"
+out="$root/dist/Flaryo-${version}-Android.apk"
 if [[ -z "${EMBERLANE_KEYSTORE:-}" ]]; then
-  out="$root/dist/Emberlane-${version}-Android-UNSIGNED.apk"
+  out="$root/dist/Flaryo-${version}-Android-UNSIGNED.apk"
   mv "$stage/aligned.apk" "$out"
 else
   : "${EMBERLANE_PASSWORD:?Set signing password outside repository}"

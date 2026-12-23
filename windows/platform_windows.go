@@ -66,7 +66,7 @@ func watchChild(cmd *exec.Cmd) func() {
 }
 func alert(s string) {
 	msg, _ := syscall.UTF16PtrFromString(s)
-	title, _ := syscall.UTF16PtrFromString("Emberlane")
+	title, _ := syscall.UTF16PtrFromString("Flaryo")
 	messageBox.Call(0, uintptr(unsafe.Pointer(msg)), uintptr(unsafe.Pointer(title)), 0x10)
 }
 
@@ -80,11 +80,11 @@ func instanceLock(root string, qa bool) (func(), error) {
 	name, _ := syscall.UTF16PtrFromString(fmt.Sprintf("Local\\Emberlane-%x", k[:12]))
 	h, _, err := makeMutex.Call(0, 0, uintptr(unsafe.Pointer(name)))
 	if h == 0 {
-		return nil, fmt.Errorf("Не удалось запустить Emberlane: %v", err)
+		return nil, fmt.Errorf("Не удалось запустить Flaryo: %v", err)
 	}
 	if err == syscall.Errno(183) {
 		syscall.CloseHandle(syscall.Handle(h))
-		return nil, fmt.Errorf("Emberlane уже запущен. Открой его значком в области уведомлений Windows.")
+		return nil, fmt.Errorf("Flaryo уже запущен. Открой его значком в области уведомлений Windows.")
 	}
 	return func() { syscall.CloseHandle(syscall.Handle(h)) }, nil
 }

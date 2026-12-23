@@ -415,7 +415,7 @@ func (d *dashboardWindow) open(address, data string) {
 		bounds := dashBoundsForWindow(0, compact, 0)
 		initialW, initialH := bounds.W, bounds.H
 		shell, releaseStartup := prepareDashboardStartup(d)
-		v := webview.NewWithOptions(webview.WebViewOptions{Debug: false, DataPath: filepath.Join(data, "Dashboard"), AutoFocus: false, WindowOptions: webview.WindowOptions{Title: "Emberlane", Width: uint(initialW), Height: uint(initialH), Center: true, IconId: 1}})
+		v := webview.NewWithOptions(webview.WebViewOptions{Debug: false, DataPath: filepath.Join(data, "Dashboard"), AutoFocus: false, WindowOptions: webview.WindowOptions{Title: "Flaryo", Width: uint(initialW), Height: uint(initialH), Center: true, IconId: 1}})
 		releaseStartup()
 		d.mu.Lock()
 		d.starting = false
@@ -424,7 +424,7 @@ func (d *dashboardWindow) open(address, data string) {
 			if shell.window != 0 {
 				dashDestroy.Call(shell.window)
 			}
-			alert("Не удалось открыть интерфейс Emberlane. Установи Microsoft Edge WebView2 Runtime и запусти программу снова.")
+			alert("Не удалось открыть интерфейс Flaryo. Установи Microsoft Edge WebView2 Runtime и запусти программу снова.")
 			return
 		}
 		if d.finished {

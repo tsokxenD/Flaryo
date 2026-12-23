@@ -8,7 +8,7 @@ sv.search='<circle cx="10.5" cy="10.5" r="5.8"/><path d="m15 15 4.7 4.7"/>';
 sv.apps='<rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.8"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.8"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.8"/><rect x="14" y="14" width="6.5" height="6.5" rx="1.8"/>';
 sv.clock='<circle cx="12" cy="12" r="8.5"/><path d="M12 6.8v5.6l3.8 2"/>';
 
-/* The Emberlane Windows and Android identity uses identical navigation paths. */
+/* The Flaryo Windows and Android identity uses identical navigation paths. */
 sv.pin='<g stroke-width="1.8"><path d="M19 9.4c0 5.2-7 11.7-7 11.7S5 14.6 5 9.4a7 7 0 1 1 14 0Z"/><circle cx="12" cy="9.3" r="2.15"/></g>';
 sv.route='<path stroke-width="1.8" d="M3 17h4c3.5 0 4.2-2.3 5.4-5.2C13.7 8.6 15.3 7 18.2 7H21m-3-3 3 3-3 3M8.3 17H21m-3-3 3 3-3 3"/>';
 

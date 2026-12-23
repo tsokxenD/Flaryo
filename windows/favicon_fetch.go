@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"html"
 	"io"
@@ -88,19 +89,54 @@ func iconURL(u *url.URL, host string, allowed func(string) bool) bool {
 		return false
 	}
 	dest, e := siteIconHost(u.Hostname())
-	if e != nil || (!strings.EqualFold(dest, host) && !strings.EqualFold(dest, "www."+host)) {
+	if e != nil || !iconOriginFamily(host, dest) {
 		return false
 	}
 	return allowed(dest)
 }
 
+// Do not guess eTLD+1: strip only the conventional www label from the
+// saved rule, then require a DNS-label boundary AND current direct permission.
+func iconOriginFamily(host, dest string) bool {
+	root := strings.TrimPrefix(host, "www.")
+	return dest == host || dest == root || strings.HasSuffix(dest, "."+root)
+}
+
+func resolveIconRef(raw string, base *url.URL, host string, allowed func(string) bool) *url.URL {
+	if raw == "" || len(raw) > 1600 || strings.ContainsAny(raw, "\\\x00\r\n") {
+		return nil
+	}
+	p, e := url.Parse(raw)
+	if e != nil {
+		return nil
+	}
+	u := base.ResolveReference(p)
+	u.Fragment = ""
+	if !iconURL(u, host, allowed) {
+		return nil
+	}
+	return u
+}
+func usableIconPath(u *url.URL) bool {
+	switch strings.ToLower(path.Ext(u.Path)) {
+	case ".svg", ".html", ".js", ".xml":
+		return false
+	}
+	return true
+}
+
 // Recognize only inert <base>/<link> in a bounded HTML head, not arbitrary
 // markup or script. HTML pages often use unquoted paths, raw JS '<' and '&'.
 func iconCandidates(page []byte, base *url.URL, host string, allowed func(string) bool) []*url.URL {
+	icons, _ := iconHeadLinks(page, base, host, allowed)
+	return icons
+}
+func iconHeadLinks(page []byte, base *url.URL, host string, allowed func(string) bool) ([]*url.URL, *url.URL) {
 	text := string(page)
 	lower := strings.ToLower(textASCII(text))
 	// Keep one byte per original byte so the index in lower always matches text.
 	var refs []string
+	var manifest string
 	root := base
 	hasBase := false
 	for pos, tags := 0, 0; pos < len(text) && tags < 5000; tags++ {
@@ -228,16 +264,17 @@ func iconCandidates(page []byte, base *url.URL, host string, allowed func(string
 			if !hasBase {
 				hasBase = true
 				if p, e := url.Parse(href); e == nil {
-					if u := base.ResolveReference(p); iconURL(u, host, allowed) {
-						root = u
-					} else {
-						return nil
-					}
+					// Use the declared base only for URL resolution. Every
+					// resulting destination is checked separately before I/O.
+					root = base.ResolveReference(p)
 				}
 			}
 			continue
 		}
 		for _, r := range strings.Fields(rel) {
+			if r == "manifest" && manifest == "" {
+				manifest = href
+			}
 			if r == "icon" || r == "apple-touch-icon" || r == "apple-touch-icon-precomposed" {
 				if len(refs) < 24 {
 					refs = append(refs, href)
@@ -249,17 +286,8 @@ func iconCandidates(page []byte, base *url.URL, host string, allowed func(string
 	var out []*url.URL
 	seen := map[string]bool{}
 	for _, r := range refs {
-		p, e := url.Parse(r)
-		if e != nil {
-			continue
-		}
-		u := root.ResolveReference(p)
-		u.Fragment = ""
-		if !iconURL(u, host, allowed) {
-			continue
-		}
-		switch strings.ToLower(path.Ext(u.Path)) {
-		case ".svg", ".html", ".js", ".xml":
+		u := resolveIconRef(r, root, host, allowed)
+		if u == nil || !usableIconPath(u) {
 			continue
 		}
 		if !seen[u.String()] {
@@ -270,7 +298,7 @@ func iconCandidates(page []byte, base *url.URL, host string, allowed func(string
 			}
 		}
 	}
-	return out
+	return out, resolveIconRef(manifest, root, host, allowed)
 }
 func isIconTagChar(b byte) bool {
 	return b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9' || b == '-' || b == ':'
@@ -293,7 +321,7 @@ func discoverSiteIcon(ctx context.Context, host string, allowed func(string) boo
 		return nil
 	}}
 	base := &url.URL{Scheme: "https", Host: host, Path: "/"}
-	get := func(u *url.URL, html bool) ([]byte, *url.URL, error) {
+	get := func(u *url.URL, kind string) ([]byte, *url.URL, error) {
 		if !iconURL(u, host, allowed) {
 			return nil, nil, errSiteIconUnavailable
 		}
@@ -303,12 +331,16 @@ func discoverSiteIcon(ctx context.Context, host string, allowed func(string) boo
 		}
 		accept := "image/png,image/x-icon,image/vnd.microsoft.icon,image/jpeg,image/gif"
 		limit := int64(512 * 1024)
-		if html {
+		if kind != "image" {
 			accept = "text/html,application/xhtml+xml"
 			limit = 96 * 1024
+			if kind == "manifest" {
+				accept = "application/manifest+json,application/json"
+				limit = 32 * 1024
+			}
 		}
 		req.Header.Set("Accept", accept)
-		req.Header.Set("User-Agent", "Emberlane/1.0 (site icon)")
+		req.Header.Set("User-Agent", "Flaryo/1.0 (site icon)")
 		res, e := c.Do(req)
 		if e != nil {
 			return nil, nil, errSiteIconUnavailable
@@ -317,43 +349,88 @@ func discoverSiteIcon(ctx context.Context, host string, allowed func(string) boo
 		if res.StatusCode != 200 {
 			return nil, nil, errSiteIconUnavailable
 		}
-		if !html && res.ContentLength > limit {
+		if kind != "head" && res.ContentLength > limit {
 			return nil, nil, errSiteIconUnavailable
 		}
 		limitRead := limit + 1
-		if html {
+		if kind == "head" {
 			limitRead = limit
 		}
 		b, e := io.ReadAll(io.LimitReader(res.Body, limitRead))
 		if e != nil || len(b) == 0 || int64(len(b)) > limit {
 			return nil, nil, errSiteIconUnavailable
 		}
-		if !html {
+		if kind == "image" {
 			png, e := normalizeSiteIcon(b)
 			return png, res.Request.URL, e
 		}
 		return b, res.Request.URL, nil
 	}
-	u := *base
-	u.Path = "/favicon.ico"
-	if b, _, e := get(&u, false); e == nil {
+	// Bound missing-icon traffic. Visited request URLs are never retried within
+	// a job. Use final URLs after permitted redirects to resolve relative paths.
+	seen := map[string]bool{}
+	try := func(u *url.URL) ([]byte, bool) {
+		key := u.String()
+		if seen[key] || ctx.Err() != nil {
+			return nil, false
+		}
+		seen[key] = true
+		b, _, e := get(u, "image")
+		return b, e == nil
+	}
+	origin := *base
+	origin.Path = "/favicon.ico"
+	if b, ok := try(&origin); ok {
 		return b, nil
 	}
-	page, actual, e := get(base, true)
-	if e == nil {
-		for i, link := range iconCandidates(page, actual, host, allowed) {
-			if i >= 3 {
-				break
-			}
-			if link.String() == u.String() {
+	fallback := base
+	if page, actual, e := get(base, "head"); e == nil {
+		fallback = actual
+		links, manifest := iconHeadLinks(page, actual, host, allowed)
+		n := 0
+		for _, link := range links {
+			if seen[link.String()] {
 				continue
 			}
-			if b, _, e := get(link, false); e == nil {
+			if b, ok := try(link); ok {
 				return b, nil
+			}
+			n++
+			if n >= 3 {
+				break
+			}
+		}
+		if manifest != nil && ctx.Err() == nil {
+			if raw, mBase, e := get(manifest, "manifest"); e == nil {
+				var m struct {
+					Icons []struct {
+						Src  string `json:"src"`
+						Type string `json:"type"`
+					} `json:"icons"`
+				}
+				if json.Unmarshal(raw, &m) == nil {
+					n = 0
+					for _, icon := range m.Icons[:min(len(m.Icons), 32)] {
+						link := resolveIconRef(icon.Src, mBase, host, allowed)
+						if link == nil || !usableIconPath(link) || strings.EqualFold(icon.Type, "image/svg+xml") || seen[link.String()] {
+							continue
+						}
+						if b, ok := try(link); ok {
+							return b, nil
+						}
+						n++
+						if n >= 2 {
+							break
+						}
+					}
+				}
 			}
 		}
 	}
-	u.Path = "/apple-touch-icon.png"
-	b, _, e := get(&u, false)
-	return b, e
+	for _, p := range []string{"/favicon.ico", "/favicon.png", "/apple-touch-icon.png"} {
+		if b, ok := try(fallback.ResolveReference(&url.URL{Path: p})); ok {
+			return b, nil
+		}
+	}
+	return nil, errSiteIconUnavailable
 }

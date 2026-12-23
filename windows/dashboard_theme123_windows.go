@@ -8,7 +8,7 @@ import (
 	"unsafe"
 )
 
-// A single local dashboard lives in each Emberlane process.
+// A single local dashboard lives in each Flaryo process.
 var dashThemeChoice atomic.Int32 // 0=system, 1=dark, 2=light
 var dashBright atomic.Bool
 

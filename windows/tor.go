@@ -77,7 +77,7 @@ func (t *torManager) start(cfg Settings) {
 	g := t.gen
 	t.relay.setPort(0)
 	if t.engine == "" {
-		t.state = TorState{State: "failed", Message: "Не хватает файлов подключения. Переустанови Emberlane.", Region: cfg.Region}
+		t.state = TorState{State: "failed", Message: "Не хватает файлов подключения. Переустанови Flaryo.", Region: cfg.Region}
 		t.mu.Unlock()
 		return
 	}
@@ -175,7 +175,7 @@ func (t *torManager) run(ctx context.Context, g uint64, cfg Settings) {
 		if manual {
 			fail("Сохранённые мосты имеют неподдерживаемый формат.", "manual-format")
 		} else {
-			fail("Встроенные настройки повреждены. Переустанови Emberlane.")
+			fail("Встроенные настройки повреждены. Переустанови Flaryo.")
 		}
 		return
 	}
@@ -310,11 +310,11 @@ func (d *torDiagnosis) Write(data []byte) (int, error) {
 	var hint string
 	switch {
 	case strings.Contains(text, "another tor process"), strings.Contains(text, "already running with the same data directory"):
-		hint = "Папка подключения уже занята. Закрой другие копии Emberlane и повтори."
+		hint = "Папка подключения уже занята. Закрой другие копии Flaryo и повтори."
 	case strings.Contains(text, "failed to configure"), strings.Contains(text, "failed to parse/validate"):
 		hint = "Модуль подключения не принял настройки запуска."
 	case strings.Contains(text, "failed to launch managed proxy"), strings.Contains(text, "managed proxy failed"), strings.Contains(text, "unable to launch managed proxy"):
-		hint = "Не удалось запустить мост. Проверь установку Emberlane."
+		hint = "Не удалось запустить мост. Проверь установку Flaryo."
 	case strings.Contains(text, "clock is"), strings.Contains(text, "clock skew"):
 		hint = "Проверь дату, время и часовой пояс Windows."
 	}
@@ -372,7 +372,7 @@ func (t *torManager) attempt(ctx context.Context, g uint64, cfg Settings, persis
 	cmd.Stderr = diag
 	prepareChild(cmd)
 	if e = cmd.Start(); e != nil {
-		return false, false, "Не удалось запустить модуль подключения. Попробуй переустановить Emberlane."
+		return false, false, "Не удалось запустить модуль подключения. Попробуй переустановить Flaryo."
 	}
 	release := watchChild(cmd)
 	defer release()

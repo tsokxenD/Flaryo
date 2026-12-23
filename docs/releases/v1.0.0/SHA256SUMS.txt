@@ -1,2 +1,2 @@
-f3409bce5688094b98966ca6c78178c2372c35ba2c131e73d52ba1936501e327  Emberlane-1.0.0-Windows-Setup.zip
-125764650ba20d7c7258af6b90a5b2ed4fd7c7f0d0f173c7056a12fd75366b8d  Emberlane-1.0.0-Android.apk
+b5e1416a7b321a1c8e101df3dec621cc737e26991a386150fdb2b6894841f2c8  Flaryo-1.0.0-Windows-Setup.zip
+ac854c4669cb20a1b514cab73bc59277a8c9e4ea79c7dddcbf9afc074fc30773  Flaryo-1.0.0-Android.apk

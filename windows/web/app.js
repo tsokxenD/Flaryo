@@ -43,13 +43,13 @@ function plainMessage(raw,fallback){
  if(!internalName.test(msg))return msg;
  if(/до восьми|слишком много данных/i.test(msg))return 'Можно сохранить до восьми строк. По одному мосту на строку.';
  if(/не ответил вовремя|превышено время/i.test(msg))return 'Сервис мостов не ответил вовремя. Попробуйте позже.';
- if(/не найдена|не найден|не хватает/i.test(msg))return 'Не хватает файлов подключения. Переустановите Emberlane.';
+ if(/не найдена|не найден|не хватает/i.test(msg))return 'Не хватает файлов подключения. Переустановите Flaryo.';
  if(/сохран[её]нные мосты/i.test(msg))return 'Сохранённые мосты не отвечают. Других пока нет.';
  if(/локальн(?:ая|ую|ой) папк/i.test(msg))return 'Нет доступа к папке подключения.';
- if(/другой процесс|другая копия/i.test(msg))return 'Другая копия Emberlane использует папку подключения.';
+ if(/другой процесс|другая копия/i.test(msg))return 'Другая копия Flaryo использует папку подключения.';
  if(/параметры запуска/i.test(msg))return 'Модуль подключения не принял настройки запуска.';
  if(/в строке нет|некорректн|неизвестный параметр|строк[ау] формат|нужна одна строка/i.test(msg)){const line=msg.match(/^Строка (\d+):/i)?.[1];return line?'Проверьте строку '+line+'. Вставьте её целиком.':'Проверьте строку моста. Вставьте её целиком.'}
- if(/не удалось (?:запустить|подготовить)/i.test(msg))return 'Не удалось запустить подключение. Проверьте установку Emberlane.';
+ if(/не удалось (?:запустить|подготовить)/i.test(msg))return 'Не удалось запустить подключение. Проверьте установку Flaryo.';
  if(/вместо настроек|другой ответ/i.test(msg))return 'Сервис мостов вернул неожиданный ответ. Проверьте интернет.';
  return fallback;
 }
@@ -57,9 +57,9 @@ const safeError=(e,fallback)=>plainMessage(e?.message,fallback);
 function toast(s){const target=document.querySelector('dialog[open]')||document.body;if($('toast').parentElement!==target)target.append($('toast'));text('toast',s);$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{$('toast').hidden=true},4200)}
 async function api(path,payload,picker=false,c=new AbortController()){const t=setTimeout(()=>c.abort(),picker?300000:12000);try{
  const r=await fetch('api/'+path,{credentials:'same-origin',cache:'no-store',signal:c.signal,...(payload?{method:'POST',headers:{'Content-Type':'application/json','X-Emberlane-Request':'1'},body:JSON.stringify(payload)}:{})});
- let j;try{j=await r.json()}catch{throw new Error('Emberlane не ответил. Попробуйте ещё раз.')}
+ let j;try{j=await r.json()}catch{throw new Error('Flaryo не ответил. Попробуйте ещё раз.')}
  if(!r.ok)throw new Error(plainMessage(j.error,'Не удалось выполнить действие.'));return j
-}catch(e){if(e.name==='AbortError'||e instanceof TypeError)throw new Error('Нет ответа от Emberlane.');throw e}finally{clearTimeout(t)}}
+}catch(e){if(e.name==='AbortError'||e instanceof TypeError)throw new Error('Нет ответа от Flaryo.');throw e}finally{clearTimeout(t)}}
 const act=(op,fields={})=>api('action',{op,...fields});
 const contentScroll=document.querySelector('#shell > main');let mainScrollTimer=0;
 function markScrolling(){document.documentElement.setAttribute('data-main-scroll','');clearTimeout(mainScrollTimer);mainScrollTimer=setTimeout(()=>document.documentElement.removeAttribute('data-main-scroll'),720)}
@@ -84,7 +84,7 @@ function dialogOpen(id,el){const d=$(id);if(d.open)return;hydrate(d);d.showModal
 all('dialog .closing').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 all('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target!==d||false)return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()}));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')){railPinned=false;railSuppress=true;rail()}});
-const helpText=['Включите Emberlane и откройте обычную вкладку Chrome. Кнопка появится в правом нижнем углу окна.','Нажмите «+», чтобы сайт открывался напрямую, или «−», чтобы снова открыть его через прокси.','В полноэкранном режиме и на служебных страницах кнопка скрыта.'];
+const helpText=['Включите Flaryo и откройте обычную вкладку Chrome. Кнопка появится в правом нижнем углу окна.','Нажмите «+», чтобы сайт открывался напрямую, или «−», чтобы снова открыть его через прокси.','В полноэкранном режиме и на служебных страницах кнопка скрыта.'];
 $('extension-help').onclick=$('extension-setup').onclick=()=>{if(!$('extension-steps').childElementCount)$('extension-steps').replaceChildren(...helpText.map(s=>make('li','',s)));dialogOpen('extension-dialog')};
 const regionButtons=[];
 function initRegions(){if(regionButtons.length)return;const frag=document.createDocumentFragment();for(const [code,name] of regions){let b=make('button','region-item');b.type='button';b.dataset.region=code;b.innerHTML=flag(code)+icon('tick');b.lastElementChild.classList.add('region-check');const label=make('span','region-name',name);label.append(make('small','region-latency','Нет замера'));b.insertBefore(label,b.lastElementChild);b.onclick=async()=>{
@@ -140,8 +140,33 @@ function siteRow(host){
  const glyph=make('span','site-refresh-glyph'),caption=make('span','','Обновить значок');glyph.innerHTML=icon('refresh');glyph.setAttribute('aria-hidden','true');update.append(glyph,caption);update.setAttribute('aria-label','Обновить значок '+host);update.title='Получить значок '+(canonical||host);
  const rec={el,host:canonical,mark,remove,update,initial,last:-1,ticket:0,shown:null,renew:false};update.onclick=()=>refreshSiteIcon(rec);el.append(mark,name,update,remove);return rec;
 }
+// Verified first-party web hosts; never include a shared CDN, game server or
+// the user's entire browser. Old exact/site rules are left unchanged until clicked.
+const faceitWebHosts=['*.faceit.com','cdn-frontend.faceit-cdn.net','assets.faceit-cdn.net'];
+function faceitHint(){
+ const ruleHost=s=>s.replace(/^\*\./,'');
+ const related=h=>h==='faceit.com'||h.endsWith('.faceit.com')||faceitWebHosts.includes(h);
+ const typed=(()=>{try{return ruleHost(readHost($('domain').value))}catch{return ''}})();
+ const relevant=related(typed)||(data?.config.rules||[]).some(r=>related(r.host))||
+   (data?.config.directApps||[]).some(p=>p.split(String.fromCharCode(92)).at(-1)?.toLowerCase()==='faceit.exe');
+ const box=$('faceit-companion'),button=$('faceit-add');box.hidden=!relevant;
+ if(!relevant)return;
+ const complete=faceitWebHosts.every(setupCovered);
+ text('faceit-scopes',faceitWebHosts.join(' · '));button.disabled=complete||!data||sitesBlocked;
+ button.textContent=complete?'Уже в списке':'Добавить набор';
+}
+$('domain').addEventListener('input',faceitHint);
+$('faceit-add').onclick=async()=>{
+ if(!data||sitesBlocked)return;
+ const hosts=faceitWebHosts.filter(h=>!setupCovered(h));if(!hosts.length)return;
+ sitesBlocked=true;listSites();
+ try{await act('applySetupRoutes',{hosts,paths:[]});await refresh();toast('Адреса FACEIT добавлены. Обновите страницу клиента или сайта.')}
+ catch(e){toast(safeError(e,'Не удалось добавить адреса FACEIT.'))}
+ finally{sitesBlocked=false;listSites()}
+};
 function listSites(){
  if(windowMoving||page!=='routes'||tab!=='sites')return;
+ faceitHint();
  const rules=data?.config.rules||[],disabled=!data||sitesBlocked,rev=Number.isSafeInteger(data?.siteIconRev)&&data.siteIconRev>=0?data.siteIconRev:0;
  const signature=JSON.stringify([rules,disabled,rev]);if(signature===siteInput)return;siteInput=signature;
  $('domain-form').querySelector('button').disabled=disabled;const list=$('site-list'),hosts=rules.map(x=>(x.subdomains?'*.':'')+x.host).sort((a,b)=>appOrder.compare(a,b)),keep=new Set(hosts);
@@ -381,7 +406,7 @@ function drawRegionPings(){
  clearTimeout(scanCheckTimer);
  if(!$('region-dialog').open||document.hidden||windowMoving)return;
  const scan=data?.regionScan,rows=scan?.rows||{},now=Date.now(),numbers=regions.filter(x=>x[0]!=='auto');
- let activeName='',complete=0,okCount=0,until=Infinity,hadResults=false;
+ const activeNames=[];let complete=0,okCount=0,until=Infinity,hadResults=false;
  for(const item of regionButtons){
   const code=item.dataset.region,el=item.querySelector('.region-latency');let value='',state='idle',description='';
   if(code==='auto'){value='Выбор сетью';}
@@ -390,7 +415,7 @@ function drawRegionPings(){
    state=String(st.status||'idle');
    switch(state){
     case 'queued':value='В очереди';break;
-    case 'running':activeName=numbers.find(x=>x[0]===code)?.[1]||'';value='Проверяем…';break;
+    case 'running':activeNames.push(numbers.find(x=>x[0]===code)?.[1]||code);value='Проверяем…';break;
     case 'ok':
      if(fresh&&typeof ms==='number'&&Number.isFinite(ms)&&ms>=0){
       value=Math.round(ms)+' мс';description='HTTPS-отклик, измерено '+metricTime.format(new Date(at));okCount++;until=Math.min(until,600000-age);hadResults=true;
@@ -405,7 +430,7 @@ function drawRegionPings(){
   el.textContent=value;el.title=description;item.dataset.probeState=state;
  }
  const phase=briefScanMessage(scan?.phase),errorsOnly=numbers.length===4&&numbers.every(([k])=>rows[k]?.status==='error');
- const active=scan?.running===true,reason=scanActionPending==='cancel'?'Останавливаем проверку…':scanActionPending==='start'?'Запускаем проверку…':active?(activeName?'Проверяем: '+activeName:phase||'Подготавливаем маршруты…'):!scan?'Проверка сейчас недоступна.':hadResults?(okCount?'Свежих замеров: '+okCount+' из 4.':'Нет подтверждённых замеров.'+(errorsOnly&&phase?' '+phase:'')):'Можно проверить и при выключенном прокси.';
+ const active=scan?.running===true,reason=scanActionPending==='cancel'?'Останавливаем проверку…':scanActionPending==='start'?'Запускаем проверку…':active?(activeNames.length?'Проверяем: '+activeNames.join(', '):phase||'Подготавливаем маршруты…'):!scan?'Проверка сейчас недоступна.':hadResults?(okCount?'Свежих замеров: '+okCount+' из 4.':'Нет подтверждённых замеров.'+(errorsOnly&&phase?' '+phase:'')):'Можно проверить и при выключенном прокси.';
  text('region-probe-status',reason);
  const btn=$('measure-active-route');btn.disabled=!scan||!!scanActionPending;btn.textContent=active?'Отменить проверку':'Проверить все страны';btn.dataset.busy=String(active||scanActionPending==='start');
  if(Number.isFinite(until))scanCheckTimer=setTimeout(drawRegionPings,Math.max(100,until+20));
@@ -510,11 +535,11 @@ const busyStates=['bridge','connecting'];function render(){const t=data?.tor;if(
   prop('bridge-shortcut','hidden',!failed);regionRender();
  }else if(page==='prefs'){
   prop('bridge-block','hidden',!failed&&!data.config.bridgeSaved);prop('clear-bridge','hidden',!data.config.bridgeSaved);prop('bridge-source','hidden',!failed);text('bridge-info',data.config.bridgeSaved?'Вставьте до восьми новых строк, чтобы заменить список. Удалите список, чтобы снова выбирать автоматически.':'Вставьте до восьми строк. По одному мосту на строку.');
-  text('sys-info',plainMessage(data.proxy?.message,sys?'Прокси Windows включён.':'Прокси Windows не включён.'));text('version-note','Emberlane '+(data.version||''));
+  text('sys-info',plainMessage(data.proxy?.message,sys?'Прокси Windows включён.':'Прокси Windows не включён.'));text('version-note','Flaryo '+(data.version||''));
 
  }else if(page==='routes'){
   const r=data.routing||{},app=Number(r.apps)||0,site=Number(r.sites)||0,px=Number(r.proxy)||0,failed=Number(r.errors)||0;
-  const line=app+site+px===0?'Новых соединений через Emberlane пока нет.':`Запросы с запуска: напрямую от приложений: ${app}; напрямую по списку сайтов: ${site}; через прокси: ${px}.`+(failed?` Не удалось открыть прямое соединение: ${failed}.`:'');
+  const line=app+site+px===0?'Новых соединений через Flaryo пока нет.':`Запросы с запуска: напрямую от приложений: ${app}; напрямую по списку сайтов: ${site}; через прокси: ${px}.`+(failed?` Не удалось открыть прямое соединение: ${failed}.`:'');
   const media=Number(r.discordMedia)||0;
   text('route-diag-summary',line+(media>0?' Медиасоединений Discord напрямую: '+media+'.':''));
   if(tab==='sites')listSites();else listApps();
@@ -533,9 +558,9 @@ $('connect').onclick=async()=>{
 function offline(){
  stopProgress();clearTimeout(metricsTimer);prop('route-metrics','hidden',true);
  if(data===null&&$('short-state').textContent==='Нет ответа')return;
- data=null;lastRegion='';text('short-state','Нет ответа');text('home-title','Emberlane недоступен');text('state-note','Нет ответа от фонового процесса.');
+ data=null;lastRegion='';text('short-state','Нет ответа');text('home-title','Flaryo недоступен');text('state-note','Нет ответа от фонового процесса.');
  prop('state-note','hidden',false);attr('session-chip','data-tone','error');attr('stage','data-state','unknown');text('power-caption','Недоступно');
- prop('connect','disabled',true);prop('choose-region','disabled',true);prop('progress-box','hidden',true);prop('bridge-shortcut','hidden',true);text('sys-info','Нет связи с Emberlane.');
+ prop('connect','disabled',true);prop('choose-region','disabled',true);prop('progress-box','hidden',true);prop('bridge-shortcut','hidden',true);text('sys-info','Нет связи с Flaryo.');
  if(page==='routes'){listSites();listApps()}
  syncOffline();
 }
@@ -574,7 +599,7 @@ refresh();
 
 
 
-// Emberlane desktop chrome. Every connection, region and rule action goes through the native API.
+// Flaryo desktop chrome. Every connection, region and rule action goes through the native API.
 const availableTheme=v=>['light','dark','system'].includes(v)?v:'system';
 const systemTheme=matchMedia('(prefers-color-scheme: dark)');
 let requestedTheme='system',reduceLocal=false,appearancePending=false,browserPending=false,startupPending=false,settingsFetched=false,prefsFetchID=0;
@@ -711,7 +736,7 @@ const presetCatalog=[
  {key:'ru',title:'Российские сервисы',app:[['MAX.exe','MAX'],['VK Messenger.exe','VK Мессенджер'],['yandex.exe','Яндекс Браузер']],sites:[['MAX','*.max.ru'],['ВКонтакте','*.vk.com'],['Яндекс','*.yandex.ru'],['Госуслуги','*.gosuslugi.ru']]},
  {key:'chat',title:'Общение',app:[['Discord.exe','Discord'],['DiscordPTB.exe','Discord PTB'],['DiscordCanary.exe','Discord Canary'],['Telegram.exe','Telegram Desktop']],sites:[['Discord','*.discord.com'],['Приглашения Discord','*.discord.gg'],['Telegram','*.telegram.org'],['Ссылки Telegram','*.t.me']]},
  {key:'ai',title:'ИИ-сервисы',app:[['ChatGPT.exe','ChatGPT']],sites:[['ChatGPT','*.chatgpt.com'],['OpenAI','*.openai.com']]},
- {key:'games',title:'Игры',app:[['cs2.exe','Counter-Strike 2'],['Steam.exe','Steam'],['FACEIT.exe','FACEIT']],sites:[['FACEIT','*.faceit.com'],['Магазин Steam','*.steampowered.com'],['Сообщество Steam','*.steamcommunity.com']]}
+ {key:'games',title:'Игры',app:[['cs2.exe','Counter-Strike 2'],['Steam.exe','Steam'],['FACEIT.exe','FACEIT']],sites:[['FACEIT: сайт и поддомены',faceitWebHosts[0]],['FACEIT: интерфейс',faceitWebHosts[1]],['FACEIT: изображения',faceitWebHosts[2]],['Магазин Steam','*.steampowered.com'],['Сообщество Steam','*.steamcommunity.com']]}
 ];
 let presetTab='apps',presetOpened='',presetGen=0,presetRows=new Map(),draftPaths=new Set(),draftHosts=new Set(),setupDraft=null;
 function setupCovered(domain){const base=domain.replace(/^\*\./,'');return (data?.config.rules||[]).some(r=>r.subdomains&&(base===r.host||base.endsWith('.'+r.host))||r.host===base&&!domain.startsWith('*.'))}

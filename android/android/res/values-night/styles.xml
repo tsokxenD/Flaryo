@@ -6,4 +6,5 @@
   <item name="android:navigationBarColor">#20211E</item>
   <item name="android:colorAccent">#C2622D</item>
  </style>
+ <color name="ember_icon_bg">#453126</color>
 </resources>

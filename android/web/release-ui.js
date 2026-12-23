@@ -15,13 +15,13 @@
    const left=until-Date.now(),snoozed=s.latest===dismissed&&left>0&&left<=snoozeMs+60000;const show=has&&!snoozed;if(has&&snoozed&&!document.hidden)wake=setTimeout(draw,Math.min(snoozeMs,left)+50);
    banner.hidden=!show;
    if(show){mount(banner,'<div class="release-lead"><span class="release-mark">'+ic('release',19)+'</span><div><b class="release-head"></b><small>Новая версия приложения</small></div></div><div class="release-actions">'+action('open','Открыть релиз','release-main')+'<button type="button" data-release="dismiss" class="release-later" aria-label="Напомнить через сутки">Позже</button>'+'</div>');
-    banner.querySelector('.release-head').textContent='Emberlane '+s.latest}
+    banner.querySelector('.release-head').textContent='Flaryo '+s.latest}
   }
   if(!cfg)return;
   mount(cfg,'<h3>Обновления</h3><div class="release-sheet"><div class="release-meta"><b class="release-version"></b><p class="release-info" role="status" aria-live="polite"></p></div><button type="button" class="s-row" data-release="check">'+ic('retry',21)+'<span class="stack"><b>Проверить обновления</b><small class="release-date"></small></span>'+ic('chev',18)+'</button><button type="button" class="s-row" data-release="auto" role="switch">'+ic('clock',21)+'<span class="stack"><b>Проверять при открытии</b><small>Не чаще раза в сутки</small></span><span aria-hidden="true" class="switch"></span></button><div class="release-open" hidden>'+action('open','Открыть релиз','release-main')+'</div><p class="release-privacy">Версию проверяем на GitHub. При работающем прокси запрос идёт через него. Без подключения GitHub видит ваш обычный IP. Пока прокси подключается или трафик заблокирован, проверку откладываем. APK не скачивается автоматически.</p></div>');
   const text={idle:'Можно проверить новую версию.',checking:'Проверяем релиз на GitHub…',available:has?'Доступна версия '+s.latest+'.':'Не удалось прочитать версию релиза.',current:'Установлена актуальная версия.',offline:'Не удалось связаться с GitHub. Попробуйте позже.',unconfigured:'В этой сборке источник обновлений не настроен.',notPublished:'В последних релизах Android-сборка не найдена.',deferred:'Проверка отложена: дождитесь готовности прокси или отключите его.'};
   const write=(selector,v)=>{const n=cfg.querySelector(selector);if(n.textContent!==v)n.textContent=v};
-  write('.release-version',s.version?'Emberlane '+s.version:'Версия приложения');write('.release-info',text[s.state]);
+  write('.release-version',s.version?'Flaryo '+s.version:'Версия приложения');write('.release-info',text[s.state]);
   const d=s.checkedAt?new Date(s.checkedAt).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';write('.release-date',d?'Последняя проверка: '+d:'Проверить вручную');
   const toggle=cfg.querySelector('[data-release="auto"]');toggle.setAttribute('aria-checked',String(s.auto));toggle.querySelector('.switch').classList.toggle('on',s.auto);toggle.disabled=s.state==='unconfigured';cfg.querySelector('[data-release="check"]').disabled=s.state==='unconfigured'||s.state==='checking';cfg.querySelector('.release-open').hidden=!has;
  }

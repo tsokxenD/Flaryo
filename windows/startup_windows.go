@@ -32,7 +32,7 @@ func startupRead(handle syscall.Handle) (string, bool, error) {
 		return "", false, err
 	}
 	if typ != syscall.REG_SZ || n < 4 || n%2 != 0 || n > uint32(len(value)*2) || value[n/2-1] != 0 {
-		return "", false, errors.New("Нераспознанная запись автозапуска Emberlane")
+		return "", false, errors.New("Нераспознанная запись автозапуска Flaryo")
 	}
 	actual := syscall.UTF16ToString(value[:n/2])
 	if len(actual) < 2 || actual[0] != '"' || actual[len(actual)-1] != '"' {
@@ -48,7 +48,7 @@ func startupRead(handle syscall.Handle) (string, bool, error) {
 	}
 	own, e := trayStartupCommand(exe)
 	if e != nil || !strings.EqualFold(actual, own) {
-		return "", false, errors.New("Автозапуск настроен другой копией Emberlane. Измени его в той копии")
+		return "", false, errors.New("Автозапуск настроен другой копией Flaryo. Измени его в той копии")
 	}
 	return actual, true, nil
 }
@@ -114,7 +114,7 @@ func setStartup(enabled bool) error {
 		return nil
 	}
 	if present {
-		return errors.New("Другая копия Emberlane уже в автозапуске. Сначала выключи старую запись")
+		return errors.New("Другая копия Flaryo уже в автозапуске. Сначала выключи старую запись")
 	}
 	value, err := syscall.UTF16FromString(command)
 	if err != nil {

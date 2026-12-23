@@ -11,7 +11,7 @@ final class ReleaseMonitor {
  private final String current, repo;
  private static final long DAY=86400000L,MANUAL=60000L;
  private boolean visible,closed,automatic;private int run;private ReleaseWire wire;private Runnable deadline;
- private String state,latest="";private long checkedAt,lastManualElapsed=-1,lastAutoElapsed=-1;
+ private String state,latest="",foundRepo="";private long checkedAt,lastManualElapsed=-1,lastAutoElapsed=-1;
  ReleaseMonitor(Context base,EmbeddedTor tor,Runnable notify){
   Context app=base.getApplicationContext();prefs=app.getSharedPreferences("public_releases",Context.MODE_PRIVATE);this.tor=tor;this.notify=notify;
   String v="",r="";try{PackageInfo p=app.getPackageManager().getPackageInfo(app.getPackageName(),0);v=p.versionName;}catch(Exception ignored){}
@@ -21,11 +21,12 @@ final class ReleaseMonitor {
   checkedAt=prefs.getLong("checked",0);restore();
  }
  private void restore(){
+  foundRepo=prefs.getString("latest_repo",repo);if(!ReleasePolicy.repo(foundRepo))foundRepo=repo;
   latest=prefs.getString("latest","");if(!ReleasePolicy.stable(latest))latest="";
   state=repo.isEmpty()||current.isEmpty()?"unconfigured":latest.isEmpty()?"idle":ReleasePolicy.compare(latest,current)>0?"available":"current";
  }
  synchronized String json(){JSONObject j=new JSONObject();try{j.put("state",state).put("version",current).put("latest",latest).put("auto",automatic).put("checkedAt",checkedAt);}catch(JSONException ignored){}return j.toString();}
- synchronized String destination(){return "available".equals(state)&&ReleasePolicy.stable(latest)&&ReleasePolicy.stable(current)&&ReleasePolicy.compare(latest,current)>0?ReleasePolicy.publicPage(repo,latest):"";}
+ synchronized String destination(){return "available".equals(state)&&ReleasePolicy.stable(latest)&&ReleasePolicy.stable(current)&&ReleasePolicy.compare(latest,current)>0?ReleasePolicy.publicPage(foundRepo,latest):"";}
  void visible(boolean v){synchronized(this){visible=v;ui.removeCallbacks(tick);if(v){ui.postDelayed(tick,700);}else stopRequest();}}
  private final Runnable tick=new Runnable(){public void run(){synchronized(ReleaseMonitor.this){if(!visible||closed)return;check(false);ui.postDelayed(this,60*60*1000L);}}};
  synchronized void auto(boolean value){automatic=value&&!repo.isEmpty();prefs.edit().putBoolean("auto",automatic).apply();if(!automatic){stopRequest();}notify.run();if(automatic)check(false);}
@@ -42,31 +43,46 @@ final class ReleaseMonitor {
   if(port<0||("up".equals(network)&&port==0)){if(manual){state="deferred";notify.run();}return;}
   if(manual)lastManualElapsed=clock;else lastAutoElapsed=clock;
   state="checking";notify.run();final int gen=++run; final ReleaseWire fetcher=wire=new ReleaseWire();
-  deadline=()->{synchronized(ReleaseMonitor.this){if(gen==run&&wire==fetcher){fetcher.cancel();finish(gen,"offline","");}}};
+  deadline=()->{synchronized(ReleaseMonitor.this){if(gen==run&&wire==fetcher){fetcher.cancel();finish(gen,"offline","",repo);}}};
   ui.postDelayed(deadline,14000L);
   // Timers only become persistent on completion, not after the user closes the screen.
   worker.execute(()->{
-   String result="offline",found="";try{
+   String result="offline",found="",source=repo;try{
     // Do not fall back from an active proxy to a direct connection.
     String s=TunnelService.state();if(port==0&&!"off".equals(s)||port>0&&(!"up".equals(s)||tor.readyPort()!=port))result="deferred";
     else{
-     MoatWire.Response http=fetcher.fetch(repo,port);
-     if(http.status==404){result="notPublished";}
-     else if(http.status==200&&http.contentType.contains("json")){
-      JSONArray releases=new JSONArray(http.body);found=best(releases,repo);
-      result=found.isEmpty()?"notPublished":ReleasePolicy.compare(found,current)>0?"available":"current";
+     MoatWire.Response http=fetcher.fetch(source,true,port);
+     String retry=ReleasePolicy.retryByName(source,http.status);
+     // Do not trust redirects/Location, query strings, API URLs or arbitrary owners.
+     // If numeric-ID API is unavailable, try one literal canonical path on the SAME transport.
+     if(!retry.isEmpty()){
+      String nowState=TunnelService.state();
+      if(port==0&&!"off".equals(nowState)||port>0&&(!"up".equals(nowState)||tor.readyPort()!=port)){result="deferred";http=null;}
+      else {http=fetcher.fetch(retry,false,port);}
+     }
+     if(http!=null){
+      if(http.status==404){result="notPublished";}
+      else if(http.status==200&&http.contentType.contains("json")){
+       JSONArray releases=new JSONArray(http.body);
+       // A stable repo ID survives the rename. Validate each asset using the exact
+       // canonical page and download URLs of ONE allowed repo, not a mix of both.
+       String old=best(releases,ReleasePolicy.LEGACY),fresh=best(releases,ReleasePolicy.CURRENT);
+       if(!fresh.isEmpty()&&(old.isEmpty()||ReleasePolicy.compare(fresh,old)>=0)){source=ReleasePolicy.CURRENT;found=fresh;}
+       else if(!old.isEmpty()){source=ReleasePolicy.LEGACY;found=old;}
+       result=found.isEmpty()?"notPublished":ReleasePolicy.compare(found,current)>0?"available":"current";
+      }
      }
     }
    }catch(Exception ignored){}
-   final String outcome=result,v=found;ui.post(()->finish(gen,outcome,v));
+   final String outcome=result,v=found,origin=source;ui.post(()->finish(gen,outcome,v,origin));
   });
  }
- private synchronized void finish(int gen,String outcome,String v){
+ private synchronized void finish(int gen,String outcome,String v,String origin){
   if(closed||!visible||gen!=run||wire==null)return;clearDeadline();wire=null;state=outcome;
   if(!"deferred".equals(outcome)){
    long now=System.currentTimeMillis();SharedPreferences.Editor e=prefs.edit().putLong("attempt",now);
    if("available".equals(outcome)||"current".equals(outcome)||"notPublished".equals(outcome)){
-    latest=v;checkedAt=now;e.putString("latest",v).putLong("checked",now);
+    latest=v;foundRepo=ReleasePolicy.repo(origin)?origin:repo;checkedAt=now;e.putString("latest",v).putString("latest_repo",foundRepo).putLong("checked",now);
    }e.apply();
   }notify.run();
  }

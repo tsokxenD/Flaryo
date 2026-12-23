@@ -149,7 +149,7 @@ func (p *proxyOwnership) restoreLocked() error {
 		// Detect a later external edit or policy. Do not overwrite it.
 		p.owned = false
 		p.enabled = false
-		return errors.New("Настройки прокси были изменены извне. Emberlane не перезаписал их.")
+		return errors.New("Настройки прокси были изменены извне. Flaryo не перезаписал их.")
 	}
 	p.enabled = false
 	p.owned = false

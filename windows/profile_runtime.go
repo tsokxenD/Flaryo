@@ -79,7 +79,7 @@ func (t *torManager) startImported(s profileServer, engine string) {
 	g := t.gen
 	t.relay.setPort(0)
 	if engine == "" {
-		t.state = TorState{State: "failed", Message: "Не хватает модуля подписок. Переустанови Emberlane.", Region: "profile"}
+		t.state = TorState{State: "failed", Message: "Не хватает модуля подписок. Переустанови Flaryo.", Region: "profile"}
 		t.mu.Unlock()
 		return
 	}
@@ -236,7 +236,7 @@ func profileLink(raw string) (string, error) {
 	}
 	raw = strings.TrimSpace(raw)
 	if !strings.HasPrefix(raw, "emberlane://import?") {
-		return "", errors.New("Неизвестная ссылка Emberlane.")
+		return "", errors.New("Неизвестная ссылка Flaryo.")
 	}
 	// Decode via normal URI query semantics (including embedded HTTPS query).
 	target, e := profileLinkQuery(strings.TrimPrefix(raw, "emberlane://import?"))

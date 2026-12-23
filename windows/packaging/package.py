@@ -30,7 +30,7 @@ for engine in ('xray.exe','LICENSE','SOURCE.txt','upstream-windows-zip.dgst'):
     rem.append(f'Delete "$INSTDIR\\xray-runtime\\{engine}"')
 rem.append('RMDir "$INSTDIR\\xray-runtime"')
 (S/'payload-remove.nsh').write_text('\n'.join(rem)+'\n')
-out=REL/'Emberlane-Setup.exe'
+out=REL/'Flaryo-Setup.exe'
 env=dict(os.environ)
 if os.name != 'nt': env.setdefault('NSISDIR',str(NSIS.parent.parent/'share/nsis'))
 r=subprocess.run([str(NSIS),f'-DPAYLOAD={P}',f'-DOUTFILE={out}',str(S/'Emberlane-Setup.nsi')],cwd=S,env=env,text=True,capture_output=True)
@@ -44,9 +44,9 @@ def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 for f in files:
     d=verify/f.relative_to(P)
     assert d.is_file() and sha(d)==sha(f),str(d)
-zname=REL/'Emberlane-1.0.0-Windows-Setup.zip'
+zname=REL/'Flaryo-1.0.0-Windows-Setup.zip'
 with zipfile.ZipFile(zname,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as z:
-    z.write(out,'Emberlane-Setup.exe')
+    z.write(out,out.name)
     z.writestr('Установка.txt',(S/'Установка.txt').read_text().encode('utf-8-sig'))
 with zipfile.ZipFile(zname) as z:
     assert not z.testzip() and hashlib.sha256(z.read(out.name)).hexdigest()==sha(out)

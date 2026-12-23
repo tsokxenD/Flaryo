@@ -164,7 +164,7 @@ func (r *relay) handler(allTor bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
 		// A normal cross-origin HTTP request cannot use this loopback listener as a gateway.
 		if q.Method != http.MethodConnect || q.URL.Host == "" || q.URL.User != nil || q.URL.Path != "" {
-			http.Error(w, "Emberlane accepts browser HTTPS connections only.", http.StatusUpgradeRequired)
+			http.Error(w, "Flaryo accepts browser HTTPS connections only.", http.StatusUpgradeRequired)
 			return
 		}
 		h, p, e := net.SplitHostPort(q.URL.Host)

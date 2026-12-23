@@ -7,6 +7,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -258,11 +259,26 @@ func TestRegionScanIsolatedManagerControlAndTLS(t *testing.T) {
 	t.Setenv("EMBER_REGION_TEST_EXE", exe)
 	t.Setenv("EMBER_REGION_HELPER", "1")
 	var hits atomic.Int32
+	var inFlight atomic.Int32
+	bothProbing := make(chan struct{})
+	var once sync.Once
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != "example.com" || r.URL.Path != "/api/ip" {
 			t.Error("wrong endpoint")
 		}
 		hits.Add(1)
+		if inFlight.Add(1) == 2 {
+			once.Do(func() { close(bothProbing) })
+		}
+		defer inFlight.Add(-1)
+		select {
+		case <-bothProbing:
+		case <-r.Context().Done():
+			return
+		case <-time.After(3 * time.Second):
+			t.Error("two isolated lanes did not both reach TLS")
+			return
+		}
 		fmt.Fprint(w, `{"IsTor":true,"IP":"80.1.1.1"}`)
 	}))
 	defer srv.Close()
@@ -274,6 +290,15 @@ func TestRegionScanIsolatedManagerControlAndTLS(t *testing.T) {
 		tr := &http.Transport{Proxy: http.ProxyURL(u), DisableKeepAlives: true, TLSClientConfig: &tls.Config{RootCAs: roots}}
 		defer tr.CloseIdleConnections()
 		return readExitSample(ctx, &http.Client{Transport: tr}, "https://example.com/api/ip")
+	}
+	for _, cache := range []string{"region-check-cache", "region-check-cache-1"} {
+		n := filepath.Join(main, cache, "tor-local", "network")
+		if e := os.MkdirAll(n, 0700); e != nil {
+			t.Fatal(e)
+		}
+		if e := os.WriteFile(filepath.Join(n, "warm-test"), []byte(cache), 0600); e != nil {
+			t.Fatal(e)
+		}
 	}
 	rows := scanRows("queued")
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
@@ -299,6 +324,12 @@ func TestRegionScanIsolatedManagerControlAndTLS(t *testing.T) {
 	if f, _ := os.ReadDir(runtimeDir); len(f) != 0 {
 		t.Fatal("private run files left over")
 	}
+	for _, cache := range []string{"region-check-cache", "region-check-cache-1"} {
+		b, e := os.ReadFile(filepath.Join(main, cache, "tor-local", "network", "warm-test"))
+		if e != nil || string(b) != cache {
+			t.Fatal("diagnostic cache collision", cache, e)
+		}
+	}
 	if _, e := os.Stat(filepath.Join(main, "tor-local")); !os.IsNotExist(e) {
 		t.Fatal("wrote to main Tor directory")
 	}
@@ -309,5 +340,74 @@ func TestExitRejectsUnsafeAddressesBeforeControl(t *testing.T) {
 		if exitMatches(nil, netip.MustParseAddr(raw), "de") {
 			t.Fatal(raw)
 		}
+	}
+}
+
+// A failed or never-ready second lane must not take countries away from the
+// healthy lane, stall completion, or require the active proxy.
+func TestScanLaneDegradation(t *testing.T) {
+	for _, neverReady := range []bool{false, true} {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		seen := map[string]int{}
+		err := scanInLanes(ctx, func(cc string, row scanRow, _ string) {
+			if row.Status == "ok" {
+				seen[cc]++
+			}
+		}, func(ctx context.Context, lane int, progress func(string), serve scanLaneReady) error {
+			if lane == 1 {
+				if neverReady {
+					<-ctx.Done()
+					return ctx.Err()
+				}
+				return errors.New("secondary bootstrap unavailable")
+			}
+			serve(ctx, func(string) scanRow { return scanRow{Status: "ok", MS: 17, At: 1} })
+			return nil
+		})
+		cancel()
+		if err != nil || len(seen) != 4 {
+			t.Fatal(err, seen)
+		}
+		for _, v := range seen {
+			if v != 1 {
+				t.Fatal("duplicate measurement", seen)
+			}
+		}
+	}
+}
+
+func TestScanParallelCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	started := make(chan string, 4)
+	done := make(chan error, 1)
+	var terminal atomic.Int32
+	go func() {
+		done <- scanInLanes(ctx, func(_ string, row scanRow, _ string) {
+			if row.Status != "running" {
+				terminal.Add(1)
+			}
+		}, func(lctx context.Context, _ int, _ func(string), serve scanLaneReady) error {
+			serve(lctx, func(cc string) scanRow { started <- cc; <-lctx.Done(); return scanRow{Status: "ok", MS: 99} })
+			return lctx.Err()
+		})
+	}()
+	countries := map[string]bool{}
+	for i := 0; i < 2; i++ {
+		select {
+		case cc := <-started:
+			countries[cc] = true
+		case <-time.After(2 * time.Second):
+			t.Fatal("expected two independent active lanes")
+		}
+	}
+	cancel()
+	select {
+	case e := <-done:
+		if !errors.Is(e, context.Canceled) || len(countries) != 2 || terminal.Load() != 0 {
+			t.Fatal(e, countries, terminal.Load())
+		}
+	case <-time.After(time.Second):
+		t.Fatal("cancel did not stop both lanes")
 	}
 }

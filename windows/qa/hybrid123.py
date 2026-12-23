@@ -28,6 +28,12 @@ with tempfile.TemporaryDirectory() as tmp:
    assert get(addr)['tor']['state']=='off' and get(addr)['config']['welcomeDone']
    page.locator('#choose-region').click();expect(page.locator('#region-dialog')).to_be_visible();regions=page.locator('.region-item').evaluate_all('(els)=>els.map(x=>x.dataset.region)')
    assert set(regions)=={'auto','de','nl','fi','ca'},regions
+   # The two real worker rows are independent: show both countries rather than just the last one.
+   projected=page.evaluate("""() => { const before=data.regionScan; try {
+     data.regionScan={running:true,rows:{de:{status:'running'},nl:{status:'running'},fi:{status:'queued'},ca:{status:'queued'}}};
+     drawRegionPings();return [document.getElementById('region-probe-status').textContent,document.querySelectorAll('.region-item[data-probe-state="running"]').length];
+   } finally {data.regionScan=before;drawRegionPings()} }""")
+   assert all(x in projected[0] for x in ['Германия','Нидерланды']) and projected[1]==2,projected
    # Fixture-free native API integration: this standalone Linux launcher is
    # intentionally next to NO Tor runtime, so an offline scan must expose real
    # errors for all four countries, not pings, and keep the proxy turned off.
@@ -44,6 +50,21 @@ with tempfile.TemporaryDirectory() as tmp:
    assert get(addr)['config']['theme']=='light' and not get(addr)['config']['browserButton']
    page.locator('[data-page=routes]').first.click();page.locator('#sites-tab').click();page.locator('#domain').fill('checked.example');page.locator('#domain').press('Enter');expect(page.locator('.dom-name')).to_have_text('checked.example')
    assert get(addr)['config']['rules'][0]['host']=='checked.example'
+   # Adding a single host cannot silently exempt the entire site/CDN. The
+   # explicit opt-in is a single UI action and preserves unrelated rules.
+   expect(page.locator('#faceit-companion')).to_be_hidden()
+   page.locator('#domain').fill('www.faceit.com');page.locator('#domain').press('Enter')
+   expect(page.locator('#faceit-companion')).to_be_visible()
+   assert {x['host'] for x in get(addr)['config']['rules']}=={'checked.example','www.faceit.com'}
+   page.locator('#faceit-add').click()
+   expect(page.locator('.dom-name').filter(has_text='assets.faceit-cdn.net')).to_be_visible()
+   expect(page.locator('#faceit-add')).to_be_disabled()
+   expected={'checked.example':False,'www.faceit.com':False,'faceit.com':True,'assets.faceit-cdn.net':False,'cdn-frontend.faceit-cdn.net':False}
+   assert {x['host']:x.get('subdomains',False) for x in get(addr)['config']['rules']}==expected
+   for host in ['*.faceit.com','assets.faceit-cdn.net','cdn-frontend.faceit-cdn.net','www.faceit.com']:
+    page.get_by_role('button',name='Убрать '+host,exact=True).click()
+    expect(page.get_by_role('button',name='Убрать '+host,exact=True)).to_have_count(0)
+   expect(page.locator('#faceit-companion')).to_be_hidden()
    page.locator('#domain').fill('*.faceit.com');page.locator('#domain').press('Enter');expect(page.locator('.dom-name',has_text='*.faceit.com')).to_be_visible()
    assert {x['host']:x['subdomains'] for x in get(addr)['config']['rules']}=={'checked.example':False,'faceit.com':True}
    page.get_by_role('button',name='Убрать *.faceit.com').click();expect(page.locator('.dom-name')).to_have_count(1);expect(page.locator('.dom-name')).to_have_text('checked.example')

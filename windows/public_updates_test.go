@@ -43,7 +43,7 @@ func TestPublicReleasePolicy(t *testing.T) {
 	c.start(false)
 	done(c)
 	v := c.view()
-	if v.State != "available" || v.Latest != "1.1.0" || v.Asset != "https://github.com/sample/Emberlane/releases/download/v1.1.0/Emberlane-1.1.0-Windows-Setup.zip" || c.open() != nil || visited != v.URL {
+	if v.State != "available" || v.Latest != "1.1.0" || v.Asset != "https://github.com/sample/Emberlane/releases/download/v1.1.0/Flaryo-1.1.0-Windows-Setup.zip" || c.open() != nil || visited != v.URL {
 		t.Fatal(v)
 	}
 	c.close()
@@ -102,25 +102,45 @@ func TestGithubMetadataNoFollowNoCredentials(t *testing.T) {
 
 func TestUpdateMetadataMustUseActiveRoute(t *testing.T) {
 	var probes atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		probes.Add(1)
-		if r.Method != "CONNECT" || r.Host != "api.github.com:443" {
-			t.Error("wrong metadata tunnel")
-		}
-		http.Error(w, "offline fixture", http.StatusBadGateway)
-	}))
-	defer srv.Close()
-	a := &application{ownership: &proxyOwnership{enabled: true}, tor: &torManager{}, proxyAddr: strings.TrimPrefix(srv.URL, "http://")}
-	ep := "https://api.github.com/repos/" + updateRepository + "/releases/latest"
-	if _, e := a.fetchRelease(context.Background(), ep); e == nil || probes.Load() != 1 {
-		t.Fatal("metadata should fail at active test relay")
+	trap := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { probes.Add(1); http.Error(w, "trap", 502) }))
+	defer trap.Close()
+	a := &application{ownership: &proxyOwnership{enabled: true}, tor: &torManager{}, proxyAddr: strings.TrimPrefix(trap.URL, "http://")}
+	ep := latestEndpoint(updateRepository)
+	if _, e := a.fetchRelease(context.Background(), ep); releaseFailure(e).kind != "route_changed" || probes.Load() != 0 {
+		t.Fatal("no usable engine; must never fall back")
 	}
 	a.ownership.enabled = false
 	a.desired.Store(true)
-	if _, e := a.fetchRelease(context.Background(), ep); e == nil || probes.Load() != 1 {
-		t.Fatal("pending connection must fail without a direct request")
+	if _, e := a.fetchRelease(context.Background(), ep); releaseFailure(e).kind != "route_changed" || probes.Load() != 0 {
+		t.Fatal("transition must fail closed")
 	}
 	if _, e := a.fetchRelease(context.Background(), "https://elsewhere.invalid"); e == nil {
 		t.Fatal("alternate update source")
+	}
+}
+
+func TestFlaryoRenameReleaseAliases(t *testing.T) {
+	for _, repo := range []string{updateRepository, legacyUpdateRepository, "other/Flaryo"} {
+		for _, prefix := range []string{"Flaryo", "Emberlane", "Foreign"} {
+			tag := "v1.0.2"
+			r := testedRelease(repo, tag)
+			a := &r.Assets[0]
+			a.Name = prefix + "-1.0.2-Windows-Setup.zip"
+			a.URL = "https://github.com/" + repo + "/releases/download/" + tag + "/" + a.Name
+			c := newReleaseChecker(t.TempDir(), updateRepository, "1.0.1", func(_ context.Context, u string) (publicRelease, error) {
+				if u != "https://api.github.com/repositories/1508371923/releases/latest" {
+					t.Fatal(u)
+				}
+				return r, nil
+			}, nil)
+			c.start(true)
+			c.wg.Wait()
+			v := c.view()
+			c.close()
+			ok := repo != "other/Flaryo" && prefix != "Foreign"
+			if (v.State == "available") != ok || ok && (v.Asset != a.URL || v.URL != "https://github.com/"+repo+"/releases/tag/"+tag) {
+				t.Fatal(repo, prefix, v)
+			}
+		}
 	}
 }

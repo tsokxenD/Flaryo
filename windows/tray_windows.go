@@ -98,6 +98,8 @@ type trayState struct {
 	iconState                    uint32
 	iconSize                     int
 	menuOpen                     bool
+	popup                        *trPanel
+	togglePending, wasConnected  bool
 	window, icon, taskbarCreated uintptr
 	shown, v4                    bool
 	actions                      trayActions
@@ -138,7 +140,7 @@ func (t *trayState) remove() {
 	}
 }
 func (t *trayState) menu(wp uintptr, v4 bool) {
-	if t.menuOpen {
+	if t.menuOpen || t.popup != nil {
 		return
 	}
 	t.menuOpen = true
@@ -147,6 +149,9 @@ func (t *trayState) menu(wp uintptr, v4 bool) {
 	t.refreshIcon(dpi)
 	startup, err := startupEnabled()
 	connected := t.actions.Connected != nil && t.actions.Connected()
+	if t.openPanel(point, dpi, flags, startup, err == nil, connected) {
+		return // modeless: same HWND remains alive on both toggle actions.
+	}
 	h, style := t.buildTrayMenu(dpi, connected, startup, err == nil, true)
 	if h == 0 {
 		return
@@ -204,7 +209,7 @@ func (t *trayState) buildTrayMenu(dpi int32, connected, startup, available, cust
 		ok, _, _ := trayAppendMenu.Call(h, f, id, uintptr(unsafe.Pointer(trayUTF16(name))))
 		return ok != 0
 	}
-	ok := add(0, trHeader, "Emberlane", false, false)
+	ok := add(0, trHeader, "Flaryo", false, false)
 	pos := 1
 	for _, item := range trayItems(connected, startup, available) {
 		if !ok {
@@ -239,6 +244,11 @@ func (t *trayState) requestQuit() {
 }
 func trayWndProc(h uintptr, message uint32, w, l uintptr) uintptr {
 	t := trayActive
+	if t != nil && t.popup != nil && t.popup.h == h {
+		if result, handled := t.popup.message(t, message, w, l); handled {
+			return result
+		}
+	}
 	if t == nil || t.window != h {
 		r, _, _ := trayDefWindowProc.Call(h, uintptr(message), w, l)
 		return r
@@ -258,9 +268,18 @@ func trayWndProc(h uintptr, message uint32, w, l uintptr) uintptr {
 		if t.menuStyle != nil && t.menuStyle.draw(l) {
 			return 1
 		}
+	case trToggleDone:
+		t.togglePending = false
+		if t.popup != nil {
+			t.popup.syncConnection(t)
+		}
+		return 0
 	case trayWMVisual, 0x001a, 0x02e0:
 		_, dpi, _ := trAnchor(t, 0, false)
 		t.refreshIcon(dpi)
+		if t.popup != nil {
+			t.popup.syncConnection(t)
+		}
 	case trayWMImport:
 		t.actions.Show()
 		return 0
@@ -287,6 +306,9 @@ func trayWndProc(h uintptr, message uint32, w, l uintptr) uintptr {
 		}
 		return 0
 	case trayWMClose:
+		if t.popup != nil {
+			t.popup.close(t, false)
+		}
 		t.remove()
 		trayDestroyWindow.Call(h)
 		return 0
@@ -302,12 +324,12 @@ func trayWndProc(h uintptr, message uint32, w, l uintptr) uintptr {
 // startTray registers a shell icon for the whole lifetime of the process, regardless of dashboard visibility.
 func startTray(actions trayActions) error {
 	if actions.Show == nil || actions.Quit == nil {
-		return errors.New("Нет обработчиков меню Emberlane")
+		return errors.New("Нет обработчиков меню Flaryo")
 	}
 	traySingleton.Lock()
 	if trayInUse {
 		traySingleton.Unlock()
-		return errors.New("значок Emberlane уже запущен")
+		return errors.New("значок Flaryo уже запущен")
 	}
 	trayInUse = true
 	finished := make(chan struct{})
@@ -342,7 +364,7 @@ func startTray(actions trayActions) error {
 		icon, _, _ := trayCreateIcon.Call(uintptr(unsafe.Pointer(&trayIcon[0])), uintptr(len(trayIcon)), 1, 0x00030000, 0, 0, 0)
 		runtime.KeepAlive(trayIcon)
 		if icon == 0 {
-			ready <- errors.New("Windows не загрузила значок Emberlane")
+			ready <- errors.New("Windows не загрузила значок Flaryo")
 			return
 		}
 
@@ -374,6 +396,9 @@ func startTray(actions trayActions) error {
 			n, _, _ := trayGetMessage.Call(uintptr(unsafe.Pointer(&msg)), 0, 0, 0)
 			if int32(n) <= 0 {
 				break
+			}
+			if t.popup != nil && t.popup.pretranslate(t, &msg) {
+				continue
 			}
 			trayTranslate.Call(uintptr(unsafe.Pointer(&msg)))
 			trayDispatch.Call(uintptr(unsafe.Pointer(&msg)))

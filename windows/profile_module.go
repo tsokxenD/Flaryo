@@ -46,7 +46,7 @@ func downloadModule(ctx context.Context) ([]byte, error) {
 	if e != nil {
 		return nil, e
 	}
-	req.Header.Set("User-Agent", "Emberlane module installer")
+	req.Header.Set("User-Agent", "Flaryo module installer")
 	res, e := c.Do(req)
 	if e != nil {
 		return nil, errors.New("Не получилось скачать модуль с GitHub. Проверь соединение и повтори.")
@@ -129,7 +129,7 @@ func installOfficialModule(ctx context.Context) error {
 	}
 	executable, e := os.Executable()
 	if e != nil {
-		return errors.New("Не найдена папка Emberlane.")
+		return errors.New("Не найдена папка Flaryo.")
 	}
 	target := filepath.Join(filepath.Dir(executable), "xray-runtime")
 	b, e := downloadModule(ctx)

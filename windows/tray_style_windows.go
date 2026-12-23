@@ -226,7 +226,7 @@ func trFont(d, w int32) uintptr {
 	h, _, _ := trCreateFont.Call(uintptr(-trayDip(14, d)), 0, 0, 0, uintptr(w), 0, 0, 0, 1, 0, 0, 5, 0, uintptr(unsafe.Pointer(trayUTF16("Segoe UI"))))
 	return h
 }
-func newTrayStyle(h uintptr, d int32, icon uintptr) *trStyle {
+func trPanelStyle(d int32, icon uintptr) *trStyle {
 	if trHighContrast() {
 		return nil
 	}
@@ -237,6 +237,13 @@ func newTrayStyle(h uintptr, d int32, icon uintptr) *trStyle {
 	s.bold = trFont(d, 600)
 	if s.brush == 0 || s.font == 0 || s.bold == 0 {
 		s.close()
+		return nil
+	}
+	return s
+}
+func newTrayStyle(h uintptr, d int32, icon uintptr) *trStyle {
+	s := trPanelStyle(d, icon)
+	if s == nil {
 		return nil
 	}
 	info := trMenuInfo{Mask: 2, Brush: s.brush}
@@ -254,7 +261,7 @@ func (s *trStyle) close() {
 		}
 	}
 }
-func (s *trStyle) add(menu uintptr, pos int, id uintptr, name string, enabled, checked bool) bool {
+func (s *trStyle) newRow(id uintptr, name string, enabled, checked bool) *trRow {
 	row := &trRow{id: id, label: name, checked: checked, enabled: enabled}
 	row.name, _ = syscall.UTF16FromString(name)
 	if len(row.name) == 0 {
@@ -262,6 +269,10 @@ func (s *trStyle) add(menu uintptr, pos int, id uintptr, name string, enabled, c
 	}
 	row.ms = trMSAA{0xaa0df00d, uint32(len(row.name) - 1), &row.name[0]}
 	s.rows[id] = row
+	return row
+}
+func (s *trStyle) add(menu uintptr, pos int, id uintptr, name string, enabled, checked bool) bool {
+	row := s.newRow(id, name, enabled, checked)
 	item := trMii{Mask: 0x100 | 0x40 | 0x20 | 2 | 1, Type: 0x100, ID: uint32(id), Text: &row.name[0], Chars: uint32(len(row.name) - 1), Data: uintptr(unsafe.Pointer(&row.ms))}
 	if !enabled {
 		item.State |= 3
@@ -295,7 +306,9 @@ func (s *trStyle) draw(ptr uintptr) bool {
 	if ptr == 0 {
 		return false
 	}
-	m := (*trDrawInfo)(unsafe.Pointer(ptr))
+	return s.drawInfo((*trDrawInfo)(unsafe.Pointer(ptr)))
+}
+func (s *trStyle) drawInfo(m *trDrawInfo) bool {
 	row := s.rows[uintptr(m.ID)]
 	if m.Kind != 1 || row == nil {
 		return false

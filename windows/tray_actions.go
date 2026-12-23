@@ -50,7 +50,7 @@ func trayStartupCommand(exe string) (string, error) {
 	}
 	command := "\"" + exe + "\""
 	if len(utf16.Encode([]rune(command))) >= 260 {
-		return "", errors.New("Перенеси Emberlane в папку с более коротким путём, чтобы включить автозапуск")
+		return "", errors.New("Перенеси Flaryo в папку с более коротким путём, чтобы включить автозапуск")
 	}
 	return command, nil
 }

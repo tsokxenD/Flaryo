@@ -153,7 +153,7 @@ func (a *application) startRegionScan() {
 	t := a.tor
 	a.regionScan.start(func(ctx context.Context, report scanReport) error {
 		if t == nil || t.engine == "" {
-			return errors.New("Не найден сетевой модуль Emberlane.")
+			return errors.New("Не найден сетевой модуль Flaryo.")
 		}
 		return windowsRegionCheck(ctx, t.engine, t.root, t.persistent, cfg, report)
 	})
@@ -169,12 +169,89 @@ func windowsRegionCheck(parent context.Context, engine, runtimeRoot, mainRoot st
 type regionProbe func(context.Context, int, string) (exitSample, error)
 
 func runWindowsRegionCheck(parent context.Context, engine, runtimeRoot, mainRoot string, cfg Settings, report scanReport, probe regionProbe) error {
+	// Each lane exclusively owns its Tor process, ExitNodes setting, control
+	// and SOCKS sockets, and on-disk state. Never use the active proxy.
+	return scanInLanes(parent, report, func(ctx context.Context, lane int, progress func(string), serve scanLaneReady) error {
+		return regionLane(ctx, lane, engine, runtimeRoot, mainRoot, cfg, progress, serve, probe)
+	})
+}
+
+const scanParallelism = 2
+
+type scanLaneReady func(context.Context, func(string) scanRow)
+type scanLaneRunner func(context.Context, int, func(string), scanLaneReady) error
+
+func scanInLanes(parent context.Context, report scanReport, run scanLaneRunner) error {
+	ctx, stop := context.WithCancel(parent)
+	defer stop()
+	var mu sync.Mutex
+	next, finished := 0, 0
+	// One callback at a time, independent of how quickly a lane becomes ready.
+	progress := func(msg string) {
+		mu.Lock()
+		defer mu.Unlock()
+		if next == 0 && ctx.Err() == nil {
+			report("", scanRow{}, msg)
+		}
+	}
+	serve := func(laneCtx context.Context, measure func(string) scanRow) {
+		for {
+			mu.Lock()
+			if ctx.Err() != nil || laneCtx.Err() != nil || next == len(scanCountries) {
+				mu.Unlock()
+				return
+			}
+			cc := scanCountries[next]
+			next++
+			report(cc, scanRow{Status: "running", Detail: "Проверяем выход и HTTPS-отклик…"}, "Проверяем выбранные регионы…")
+			mu.Unlock()
+			row := measure(cc)
+			mu.Lock()
+			if ctx.Err() == nil {
+				if laneCtx.Err() != nil {
+					row = scanRow{Status: "error", Detail: "Диагностическое соединение завершено."}
+				}
+				report(cc, row, "")
+				finished++
+				if finished == len(scanCountries) {
+					stop() // Don't wait for a slow second bootstrap.
+				}
+			}
+			mu.Unlock()
+		}
+	}
+	results := make(chan error, scanParallelism)
+	for i := 0; i < scanParallelism; i++ {
+		go func(lane int) { results <- run(ctx, lane, progress, serve) }(i)
+	}
+	var failure error
+	for i := 0; i < scanParallelism; i++ {
+		if err := <-results; err != nil && failure == nil {
+			failure = err
+		}
+	}
+	if parent.Err() != nil {
+		return parent.Err()
+	}
+	if finished == len(scanCountries) {
+		return nil
+	}
+	if failure != nil {
+		return failure
+	}
+	return errors.New("Диагностическое соединение завершено.")
+}
+
+func regionLane(parent context.Context, lane int, engine, runtimeRoot, mainRoot string, cfg Settings, progress func(string), serve scanLaneReady, probe regionProbe) error {
 	tmp, e := os.MkdirTemp(runtimeRoot, "region-check-")
 	if e != nil {
 		return errors.New("Не удалось создать папку диагностики.")
 	}
 	defer os.RemoveAll(tmp)
-	storage := filepath.Join(mainRoot, "region-check-cache")
+	storage := filepath.Join(mainRoot, "region-check-cache") // lane 0 reuses the existing diagnostic cache.
+	if lane != 0 {
+		storage = filepath.Join(mainRoot, "region-check-cache-"+strconv.Itoa(lane))
+	}
 	cached := filepath.Join(storage, "tor-local")
 	if e = os.MkdirAll(cached, 0700); e != nil {
 		return errors.New("Нет доступа к кэшу диагностики.")
@@ -212,7 +289,7 @@ func runWindowsRegionCheck(parent context.Context, engine, runtimeRoot, mainRoot
 			if state.Progress > 0 {
 				p = fmt.Sprintf("Подготовка маршрута: %d%%", state.Progress)
 			}
-			report("", scanRow{}, p)
+			progress(p)
 		}
 		if state.State != "ready" {
 			continue
@@ -241,50 +318,40 @@ func runWindowsRegionCheck(parent context.Context, engine, runtimeRoot, mainRoot
 		case <-ctx.Done():
 		}
 	}()
-	names := map[string]string{"de": "Германия", "nl": "Нидерланды", "fi": "Финляндия", "ca": "Канада"}
-	for i, cc := range scanCountries {
-		if ctx.Err() != nil {
-			return errors.New("Диагностическое соединение завершено.")
+	serve(ctx, func(cc string) scanRow {
+		if _, err := ctrl.command("SETCONF ExitNodes={" + cc + "}"); err != nil {
+			return scanRow{Status: "error", Detail: "Не удалось выбрать выходной регион."}
 		}
-		report(cc, scanRow{Status: "running", Detail: "Проверяем выход и HTTPS-отклик…"}, fmt.Sprintf("%d из 4 · %s", i+1, names[cc]))
-		row := func() scanRow {
-			if _, err := ctrl.command("SETCONF ExitNodes={" + cc + "}"); err != nil {
-				return scanRow{Status: "error", Detail: "Не удалось выбрать выходной регион."}
+		limit, cancel := context.WithTimeout(ctx, 26*time.Second)
+		defer cancel()
+		msg := "Нет ответа через выбранный регион."
+		for attempt := 0; attempt < 2 && limit.Err() == nil; attempt++ {
+			identity, err := digestToken()
+			if err != nil {
+				break
 			}
-			limit, cancel := context.WithTimeout(ctx, 26*time.Second)
-			defer cancel()
-			msg := "Нет ответа через выбранный регион."
-			for attempt := 0; attempt < 2 && limit.Err() == nil; attempt++ {
-				identity, err := digestToken()
-				if err != nil {
-					break
+			each, end := context.WithTimeout(limit, 13*time.Second)
+			r, err := probe(each, port, identity)
+			end()
+			if err != nil {
+				if errors.Is(err, errMetricsUnverified) {
+					msg = "Ответ не подтвердил выход Tor."
 				}
-				each, end := context.WithTimeout(limit, 13*time.Second)
-				r, err := probe(each, port, identity)
-				end()
-				if err != nil {
-					if errors.Is(err, errMetricsUnverified) {
-						msg = "Ответ не подтвердил выход Tor."
-					}
-					continue
-				}
-				// Only a parsed IP address can reach the control protocol. Never return or log it.
-				if !exitMatches(ctrl, r.ip, cc) {
-					msg = "Страна выхода не подтверждена."
-					continue
-				}
-				if limit.Err() != nil {
-					break
-				}
-				return scanRow{Status: "ok", MS: max(int64(1), r.elapsed.Milliseconds()), At: time.Now().UnixMilli()}
+				continue
 			}
-			return scanRow{Status: "error", Detail: msg}
-		}()
-		if ctx.Err() != nil {
-			return errors.New("Диагностическое соединение завершено.")
+			// Only a parsed IP address can reach the control protocol. Never return or log it.
+			if !exitMatches(ctrl, r.ip, cc) {
+				msg = "Страна выхода не подтверждена."
+				continue
+			}
+			if limit.Err() != nil {
+				break
+			}
+			return scanRow{Status: "ok", MS: max(int64(1), r.elapsed.Milliseconds()), At: time.Now().UnixMilli()}
 		}
-		report(cc, row, "")
-	}
+		return scanRow{Status: "error", Detail: msg}
+	})
+
 	return nil
 }
 func regionBootstrapFailure(s TorState) error {

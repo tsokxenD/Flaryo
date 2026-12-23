@@ -137,9 +137,9 @@ func trayVisualState(want, owns bool, stage string) uint32 {
 func trayVisualTip(s uint32) string {
 	switch s {
 	case 2:
-		return "Emberlane · Подключено"
+		return "Flaryo · Подключено"
 	case 1:
-		return "Emberlane · Подключение"
+		return "Flaryo · Подключение"
 	}
-	return "Emberlane · Не подключено"
+	return "Flaryo · Не подключено"
 }

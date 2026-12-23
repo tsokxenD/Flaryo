@@ -667,7 +667,7 @@ func pickRouteApp() (RouteApp, error) {
 			fg = 0
 		}
 	}
-	q := arOpenFileName{Owner: fg, Filter: &filter[0], FilterIndex: 1, File: &file[0], MaxFile: uint32(len(file)), Title: arU("Добавить программу в маршруты Emberlane"), Flags: 0x8 | 0x800 | 0x1000 | 0x80000 | 0x02000000, DefExt: arU("exe")}
+	q := arOpenFileName{Owner: fg, Filter: &filter[0], FilterIndex: 1, File: &file[0], MaxFile: uint32(len(file)), Title: arU("Добавить программу в маршруты Flaryo"), Flags: 0x8 | 0x800 | 0x1000 | 0x80000 | 0x02000000, DefExt: arU("exe")}
 	q.Size = uint32(unsafe.Sizeof(q))
 	ok, _, _ := arDialog.NewProc("GetOpenFileNameW").Call(uintptr(unsafe.Pointer(&q)))
 	if ok == 0 {

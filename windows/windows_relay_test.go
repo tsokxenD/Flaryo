@@ -117,15 +117,19 @@ func TestWebRelayPlainHTTPAndAuthority(t *testing.T) {
 }
 
 func TestAppRuleChangesOnlyMatchingExistingTunnels(t *testing.T) {
+	exception := `C:\Users\Local\AppData\Local\Discord\app-1.0.9000\Discord.exe`
+	checkCurrentAppTunnels(t, exception, func(bypass []string) bool { return len(bypass) == 1 && bypass[0] == exception })
+}
+func checkCurrentAppTunnels(t *testing.T, exception string, match func([]string) bool) {
+	t.Helper()
 	r := newRelay()
 	defer r.shutdown()
 	var mu sync.Mutex
 	targetSource := ""
-	exception := `C:\Users\Local\AppData\Local\Discord\app-1.0.9000\Discord.exe`
 	r.resolveApp = func(remote, local string, bypass []string) bool {
 		mu.Lock()
 		defer mu.Unlock()
-		return remote == targetSource && len(bypass) == 1 && bypass[0] == exception
+		return remote == targetSource && match(bypass)
 	}
 	// The test fake echoes one-byte requests with the selected route. The
 	// production TLS tunnel remains opaque.
