@@ -1,0 +1,1 @@
+Windows 1.0.0: original 36 DIP badge construction; SVGs show enabled plus and minus states. The native BGRA renderer computes rounded frames/strokes and per-pixel alpha coverage for the destination monitor, instead of stretching an image. Inaccessible addresses use a neutral pending glyph. Legacy GDI fallback applies only when layered composition fails.

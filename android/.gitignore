@@ -1,0 +1,14 @@
+/dist/
+/android/out/
+/android-kit/
+*.p12
+*.jks
+*.keystore
+*.pem
+*.key
+*.apk
+.env
+.env.*
+
+__pycache__/
+*.class

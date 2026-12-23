@@ -1,0 +1,2 @@
+Map outlines: Natural Earth 1:110m and 1:50m (public domain). https://www.naturalearthdata.com/about/terms-of-use/
+Reprojected and simplified offline. No online map service is used.

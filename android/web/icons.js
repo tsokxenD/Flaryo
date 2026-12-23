@@ -1,0 +1,16 @@
+'use strict';
+const sv={power:'<path d="M12 3v9m-4.8-7.1a8 8 0 1 0 9.6 0"/>',chev:'<path d="m9 5.8 6.3 6.2L9 18.2"/>',back:'<path d="M20 12H4m6-6-6 6 6 6"/>',tick:'<path d="m5 12 4.4 4.4L19.6 6.5"/>',map:'<path d="m3 6 6-2.6 6 2.6 6-2.6v14l-6 2.6-6-2.6L3 20zM9 3.8v13.5m6-11V20"/>',chat:'<path d="M3.5 4.8h17V16H11l-5.7 4v-4H3.5z"/><path d="M8 9.5h8"/>',ai:'<path d="m12 2 1.6 6.4L20 10l-6.4 1.6L12 18l-1.6-6.4L4 10l6.4-1.6z"/><path d="m18.5 15 .7 2.6 2.5.7-2.5.7-.7 2.5-.7-2.5-2.5-.7 2.5-.7z"/>',gl:'<circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="3.5" ry="8.5"/><path d="M3.5 12h17"/>',x:'<path d="m5 5 14 14M19 5 5 19"/>',brand:'<path d="M2 19 9 5h14l-2 3.4H11.6l-1.3 2.5h8.3l-1.7 3.2H8.8l-2.5 4.8zM9.7 17H17l-1.6 3H8.2z" stroke="none" fill="currentColor"/>',lock:'<path d="m12 2 7.5 3.4v5.7c0 4.3-3.6 8.4-7.5 10.1-3.9-1.7-7.5-5.8-7.5-10.1V5.4z"/><path d="m8.5 11.6 2.5 2.5 4.6-4.7"/>',route:'<circle cx="5" cy="6" r="2"/><circle cx="18.8" cy="6" r="2"/><circle cx="18.8" cy="17.7" r="2"/><path d="M7 6h9.6m-9 0c4.8 0 3.6 11.7 9.2 11.7"/>',wire:'<path d="M3 16V7m18 9V7M3.5 10.5c4 0 5.5 4.2 8.5 4.2s4.5-4.2 8.5-4.2M2 17h20"/>',signal:'<path d="M3 18h2v3H3zm5-4h2v7H8zm5-4h2v11h-2zm5-5h2v16h-2z" stroke="none" fill="currentColor"/>',wifi:'<path d="M2 8a17 17 0 0 1 20 0M6 12a11 11 0 0 1 12 0m-8 4a5 5 0 0 1 4 0"/><circle cx="12" cy="19" r=".9" fill="currentColor"/>',bat:'<rect x="2" y="7" width="17" height="10" rx="2"/><path d="M21.5 10v4M5 10h11v4H5z" fill="currentColor"/>'};
+function ic(k,n=20){return '<svg width="'+n+'" height="'+n+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" aria-hidden="true">'+sv[k]+'</svg>'}
+sv.gear='<path d="m10 2-.5 2.6-1.8.9-2.4-1-2 3.5L5 9.8l-.1 2.2L3 13.7l2 3.6 2.5-.7 1.8 1L10 20h4l.6-2.5 1.8-1 2.5.8 2-3.5-1.9-1.8V9.9l1.9-1.8-2-3.5-2.4 1-1.9-.9L14 2z"/><circle cx="12" cy="11" r="3.25"/>';sv.light='<circle cx="12" cy="12" r="4.3"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.8 4.8l1.4 1.4m11.6 11.6 1.4 1.4m0-14.4-1.4 1.4m-11.6 11.6-1.4 1.4"/>';sv.motion='<path d="M2 15h5c4 0 3-6.5 6.5-6.5S16 17 20.5 17H22"/>';sv.retry='<path d="M19.6 9.2A8 8 0 1 0 19.2 17m.3-12.5v5h-5"/>';
+
+sv.arrow='<path d="M5 12h14m-5-5 5 5-5 5"/>';sv.down='<path d="m7 10 5 5 5-5"/>';sv.auto='<path d="m13.5 3-7 10h5l-1 8 7-11H13z"/>';
+sv.search='<circle cx="10.5" cy="10.5" r="5.8"/><path d="m15 15 4.7 4.7"/>';
+sv.apps='<rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.8"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.8"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.8"/><rect x="14" y="14" width="6.5" height="6.5" rx="1.8"/>';
+sv.clock='<circle cx="12" cy="12" r="8.5"/><path d="M12 6.8v5.6l3.8 2"/>';
+
+/* The Emberlane Windows and Android identity uses identical navigation paths. */
+sv.pin='<g stroke-width="1.8"><path d="M19 9.4c0 5.2-7 11.7-7 11.7S5 14.6 5 9.4a7 7 0 1 1 14 0Z"/><circle cx="12" cy="9.3" r="2.15"/></g>';
+sv.route='<path stroke-width="1.8" d="M3 17h4c3.5 0 4.2-2.3 5.4-5.2C13.7 8.6 15.3 7 18.2 7H21m-3-3 3 3-3 3M8.3 17H21m-3-3 3 3-3 3"/>';
+
+sv.home='<path stroke-width="1.8" d="M3.5 10.9 12 3.8l8.5 7.1M5.6 9.4v10.2h4.2v-5.4h4.4v5.4h4.2V9.4"/>';
+sv.release='<path stroke-width="1.8" d="M12 15V3.5m-4 4 4-4 4 4M4 14v4.3A2.2 2.2 0 0 0 6.2 20.5h11.6a2.2 2.2 0 0 0 2.2-2.2V14"/>';

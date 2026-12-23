@@ -1,0 +1,10 @@
+<resources>
+ <style name="EmberTheme" parent="android:style/Theme.Material.NoActionBar">
+  <item name="android:fontFamily">sans</item>
+  <item name="android:windowBackground">#FAF9F6</item>
+  <item name="android:statusBarColor">#FAF9F6</item>
+  <item name="android:navigationBarColor">#FAF9F6</item>
+  <item name="android:colorAccent">#C2622D</item>
+ </style>
+ <color name="ember_icon_bg">#F4A063</color>
+</resources>

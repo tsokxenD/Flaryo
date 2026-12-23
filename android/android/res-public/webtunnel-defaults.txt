@@ -1,0 +1,2 @@
+webtunnel [2001:db8:5d3a:a0c5:bfc:ca27:cf9e:a033]:443 617A584ABA6B02EC479036A60EC3893831E43BD3 url=https://paperbunny.dpdns.org/DFF7A05446F15354B93E924BBFB0AAE4 ver=0.0.7
+webtunnel [2001:db8:5611:6af8:b81b:2590:df7a:fb2d]:443 3684CE7D10F45ED6B5257FD86666803E4B08FCB4 url=https://recording.privacy-vbox.de/C7U0yNcEEdK3BDoD22OdeZaY ver=0.0.2

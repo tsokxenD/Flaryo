@@ -1,0 +1,21 @@
+Emberlane third-party components
+
+AndroidX LocalBroadcastManager: Apache License 2.0. The UI is rendered locally by the Android system WebView. No AndroidX browser component is packaged.
+Official distribution: https://maven.google.com/
+Project: https://android.googlesource.com/platform/frameworks/support/
+
+HEV Socks5 Tunnel 2.21.0: MIT. Official AAR:
+https://github.com/heiher/hev-socks5-tunnel/releases/tag/2.21.0
+Pinned native dependencies from release tree:
+https://github.com/heiher/hev-socks5-core/tree/d9c3901151692cd890f4a441f84d7c9cdb84540a
+https://github.com/heiher/hev-task-system/tree/9d9ecaeda89b063111def23cce37c4737a5c177d
+https://github.com/heiher/lwip/tree/8115cd6150ab32500db3d4d8bd8ad7ec6648534c
+https://github.com/heiher/yaml/tree/0c82efd10dc67b9e7f159d2c7f5d1dc3c1b5bc11
+
+ECJ and JSON for JVM tests are build/test-only and not embedded in the Android app.
+
+Connect adds:
+Guardian Project tor-android 0.4.9.18.1, including the Tor native library and its GeoIP data: https://github.com/guardianproject/tor-android
+IPtProxy 5.10.0: https://github.com/tladesignz/IPtProxy
+AndroidX LocalBroadcastManager 1.1.0 and Kotlin standard library 2.2.10: Apache-2.0.
+Dependency AARs and their transitive notices are linked above; all compared artifacts are unmodified distribution binaries.

@@ -1,0 +1,23 @@
+**/payload/
+**/release/
+**/__pycache__/
+*.test.exe
+*.keystore
+*.jks
+.env
+.DS_Store
+
+# Local caches, build products, account and signing data
+.gradle/
+**/out/
+**/dist/
+*.apk
+*.aab
+*.exe
+*.pfx
+*.p12
+*.key
+*.pem
+local.properties
+**/settings.json
+*.log

@@ -1,0 +1,7 @@
+/payload/
+/release/
+*.test.exe
+__pycache__/
+/settings.json
+/public-updates.json
+/.env

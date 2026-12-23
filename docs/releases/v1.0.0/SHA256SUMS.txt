@@ -1,0 +1,2 @@
+163c4193bc7412280b31ffacece8e0bf598875e88efa4072c929d012a7661ace  Emberlane-1.0.0-Windows-Setup.zip
+125764650ba20d7c7258af6b90a5b2ed4fd7c7f0d0f173c7056a12fd75366b8d  Emberlane-1.0.0-Android.apk
