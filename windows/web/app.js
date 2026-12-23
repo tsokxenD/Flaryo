@@ -144,20 +144,15 @@ function siteRow(host){
 // the user's entire browser. Old exact/site rules are left unchanged until clicked.
 const faceitWebHosts=['*.faceit.com','cdn-frontend.faceit-cdn.net','assets.faceit-cdn.net'];
 function faceitHint(){
- const ruleHost=s=>s.replace(/^\*\./,'');
- const related=h=>h==='faceit.com'||h.endsWith('.faceit.com')||faceitWebHosts.includes(h);
- const typed=(()=>{try{return ruleHost(readHost($('domain').value))}catch{return ''}})();
- const relevant=related(typed)||(data?.config.rules||[]).some(r=>related(r.host))||
-   (data?.config.directApps||[]).some(p=>p.split(String.fromCharCode(92)).at(-1)?.toLowerCase()==='faceit.exe');
+ const relevant=data?.config?.faceitAppSelected===true;
  const box=$('faceit-companion'),button=$('faceit-add');box.hidden=!relevant;
- if(!relevant)return;
+ if(!relevant){button.disabled=true;return;}
  const complete=faceitWebHosts.every(setupCovered);
  text('faceit-scopes',faceitWebHosts.join(' · '));button.disabled=complete||!data||sitesBlocked;
  button.textContent=complete?'Уже в списке':'Добавить набор';
 }
-$('domain').addEventListener('input',faceitHint);
 $('faceit-add').onclick=async()=>{
- if(!data||sitesBlocked)return;
+ if(data?.config?.faceitAppSelected!==true||sitesBlocked)return;
  const hosts=faceitWebHosts.filter(h=>!setupCovered(h));if(!hosts.length)return;
  sitesBlocked=true;listSites();
  try{await act('applySetupRoutes',{hosts,paths:[]});await refresh();toast('Адреса FACEIT добавлены. Обновите страницу клиента или сайта.')}

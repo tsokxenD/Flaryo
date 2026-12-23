@@ -1,11 +1,3 @@
-; Front-end only; extraction, ownership marker and uninstall registry identity stay native.
-!macro FlLabel X Y W H TEXT COLOR FONT
-  ${NSD_CreateLabel} ${X} ${Y} ${W} ${H} "${TEXT}"
-  Pop $0
-  SetCtlColors $0 ${COLOR} 252426
-  SendMessage $0 ${WM_SETFONT} ${FONT} 0
-!macroend
-
 Function FlaryoInitChoices
   StrCpy $FlDesktop 1
   StrCpy $FlStartup 0
@@ -105,94 +97,6 @@ fl_validate_ok:
 fl_validate_done:
 FunctionEnd
 
-Function FlaryoOptions
-  nsDialogs::Create 1044
-  Pop $FlPane
-  StrCmp $FlPane "error" 0 +2
-  Abort
-  SetCtlColors $FlPane F5F2EF 252426
-  ${NSD_CreateBitmap} 0u 0u 109u 193u ""
-  Pop $0
-  !insertmacro MUI_INTERNAL_FULLWINDOW_LOADWIZARDIMAGE "" $0 "$PLUGINSDIR\modern-wizard.bmp" $FlBitmap
-  CreateFont $FlFontTitle "Segoe UI" 15 700
-  CreateFont $FlFontCaption "Segoe UI" 8 600
-  CreateFont $FlFontStrong "Segoe UI" 9 600
-  !insertmacro FlLabel 119u 8u 195u 12u "ПАРАМЕТРЫ УСТАНОВКИ  /  ${APP_VERSION}" F78C50 $FlFontCaption
-  !insertmacro FlLabel 119u 22u 195u 24u "Установка Flaryo" F7F4F0 $FlFontTitle
-  !insertmacro FlLabel 119u 49u 198u 16u "Только для вашего профиля Windows." C9C1BE $FlFontCaption
-  !insertmacro FlLabel 119u 71u 195u 12u "Расположение" F7F4F0 $FlFontStrong
-  ${NSD_CreateText} 119u 85u 139u 15u "$INSTDIR"
-  Pop $FlPathControl
-  SendMessage $FlPathControl ${EM_SETREADONLY} 1 0
-  SetCtlColors $FlPathControl E9E2DC 302E2F
-  ${NSD_CreateButton} 262u 85u 51u 15u "Изменить…"
-  Pop $FlBrowse
-  ${NSD_OnClick} $FlBrowse FlaryoBrowse
-  ${If} $FlUpgrade == 1
-    EnableWindow $FlBrowse 0
-  ${EndIf}
-  !insertmacro FlLabel 119u 111u 194u 13u "Параметры" F7F4F0 $FlFontStrong
-  ${NSD_CreateCheckbox} 119u 129u 194u 15u "Создать ярлык на рабочем столе"
-  Pop $FlDeskControl
-  ${NSD_CreateCheckbox} 119u 147u 194u 15u "Создать ярлык в меню «Пуск»"
-  Pop $FlStartControl
-  ${NSD_CreateCheckbox} 119u 165u 194u 15u "Запускать с Windows"
-  Pop $FlRunControl
-  SetCtlColors $FlDeskControl F5F2EF 252426
-  SetCtlColors $FlRunControl F5F2EF 252426
-  SetCtlColors $FlStartControl F5F2EF 252426
-  ${NSD_SetState} $FlDeskControl $FlDesktop
-  ${NSD_SetState} $FlRunControl $FlStartup
-  ${NSD_SetState} $FlStartControl $FlStart
-  ${If} $FlStartupConflict == 1
-    EnableWindow $FlRunControl 0
-    ${NSD_SetText} $FlRunControl "Автозапуск принадлежит другой копии"
-  ${EndIf}
-  Call muiPageLoadFullWindow
-  GetDlgItem $0 $HWNDPARENT 1
-  ${NSD_SetText} $0 "Установить"
-  nsDialogs::Show
-  Call muiPageUnloadFullWindow
-  ${NSD_FreeImage} $FlBitmap
-  System::Call 'gdi32::DeleteObject(p $FlFontTitle)'
-  System::Call 'gdi32::DeleteObject(p $FlFontCaption)'
-  System::Call 'gdi32::DeleteObject(p $FlFontStrong)'
-FunctionEnd
-
-Function FlaryoBrowse
-  Pop $0
-  StrCmp $FlUpgrade 1 fl_browse_done
-  ${GetParent} "$INSTDIR" $1
-  nsDialogs::SelectFolderDialog "Выберите родительскую папку. Внутри будет создана Flaryo." "$1"
-  Pop $0
-  StrCmp $0 error fl_browse_done
-  StrCmp $0 "" fl_browse_done
-  GetFullPathName $1 "$0\Flaryo"
-  StrCpy $INSTDIR "$1"
-  ${NSD_SetText} $FlPathControl "$INSTDIR"
-fl_browse_done:
-FunctionEnd
-
-Function FlaryoOptionsLeave
-  Call FlaryoValidateTarget
-  ${If} $FlValid != 1
-    MessageBox MB_ICONEXCLAMATION|MB_OK "Выберите локальную пустую папку с более коротким путём. Чужие установки не перезаписываются."
-    Abort
-  ${EndIf}
-  ${NSD_GetState} $FlDeskControl $FlDesktop
-  ${NSD_GetState} $FlRunControl $FlStartup
-  ${NSD_GetState} $FlStartControl $FlStart
-FunctionEnd
-
-Function FlaryoProgress
-  ; The native progress bar tracks actual extraction/install instructions.
-  SetCtlColors $mui.InstFilesPage F5F2EF 252426
-  SetCtlColors $mui.InstFilesPage.Text F5F2EF 252426
-  System::Call 'uxtheme::SetWindowTheme(p $mui.InstFilesPage.ProgressBar,w "",w "")'
-  SendMessage $mui.InstFilesPage.ProgressBar 0x0409 0 0x00508CF7
-  SendMessage $mui.InstFilesPage.ProgressBar 0x2001 0 0x00352E2C
-FunctionEnd
-
 Function FlaryoRemoveOwnedDesktop
   ReadRegStr $DesktopLink HKCU "${UNINSTALLKEY}" "DesktopLink"
   StrCmp $DesktopLink "Flaryo" fl_desk_check
@@ -234,10 +138,4 @@ Function FlaryoRemoveOwnedStartLink
   RMDir "$SMPROGRAMS\Flaryo"
 fl_start_link_end:
   DeleteRegValue HKCU "${UNINSTALLKEY}" "StartLink"
-FunctionEnd
-
-Function FlaryoFrame
-  SetCtlColors $HWNDPARENT F5F2EF 252426
-  ; Optional on Windows 10/11. Controls keep native tab/focus/Enter/Esc behavior.
-  System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 20, *i 1, i 4)'
 FunctionEnd

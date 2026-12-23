@@ -1,74 +1,185 @@
-SetOutPath "$INSTDIR"
+ClearErrors
+SetOutPath "$PLUGINSDIR\files"
 File "${PAYLOAD}/Emberlane.exe"
-SetOutPath "$INSTDIR"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 10
+ClearErrors
+SetOutPath "$PLUGINSDIR\files"
 File "${PAYLOAD}/Emberlane.ico"
-SetOutPath "$INSTDIR"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 10
+ClearErrors
+SetOutPath "$PLUGINSDIR\files"
 File "${PAYLOAD}/Go-LICENSE.txt"
-SetOutPath "$INSTDIR"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 10
+ClearErrors
+SetOutPath "$PLUGINSDIR\files"
 File "${PAYLOAD}/Go-xsys-LICENSE.txt"
-SetOutPath "$INSTDIR"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 10
+ClearErrors
+SetOutPath "$PLUGINSDIR\files"
 File "${PAYLOAD}/WebView2-bindings-LICENSE.txt"
-SetOutPath "$INSTDIR"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 10
+ClearErrors
+SetOutPath "$PLUGINSDIR\files"
 File "${PAYLOAD}/WinLoader-LICENSE.txt"
-SetOutPath "$INSTDIR\notices"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 10
+ClearErrors
+SetOutPath "$PLUGINSDIR\files\notices"
 File "${PAYLOAD}/notices/Go-LICENSE.txt"
-SetOutPath "$INSTDIR\notices"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 10
+ClearErrors
+SetOutPath "$PLUGINSDIR\files\notices"
 File "${PAYLOAD}/notices/Go-xsys-LICENSE.txt"
-SetOutPath "$INSTDIR\notices"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 10
+ClearErrors
+SetOutPath "$PLUGINSDIR\files\notices"
 File "${PAYLOAD}/notices/Inter-OFL.txt"
-SetOutPath "$INSTDIR\notices"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 10
+ClearErrors
+SetOutPath "$PLUGINSDIR\files\notices"
 File "${PAYLOAD}/notices/NSIS-notices.txt"
-SetOutPath "$INSTDIR\notices"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 10
+ClearErrors
+SetOutPath "$PLUGINSDIR\files\notices"
 File "${PAYLOAD}/notices/Natural-Earth.txt"
-SetOutPath "$INSTDIR\notices"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 10
+ClearErrors
+SetOutPath "$PLUGINSDIR\files\notices"
 File "${PAYLOAD}/notices/README.md"
-SetOutPath "$INSTDIR\notices"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 10
+ClearErrors
+SetOutPath "$PLUGINSDIR\files\notices"
 File "${PAYLOAD}/notices/WebView2-bindings-LICENSE.txt"
-SetOutPath "$INSTDIR\notices"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 10
+ClearErrors
+SetOutPath "$PLUGINSDIR\files\notices"
 File "${PAYLOAD}/notices/WebView2Loader-LICENSE.txt"
-SetOutPath "$INSTDIR\notices"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 10
+ClearErrors
+SetOutPath "$PLUGINSDIR\files\notices"
 File "${PAYLOAD}/notices/WinLoader-LICENSE.txt"
-SetOutPath "$INSTDIR\notices\tor"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 10
+ClearErrors
+SetOutPath "$PLUGINSDIR\files\notices\tor"
 File "${PAYLOAD}/notices/tor/conjure.txt"
-SetOutPath "$INSTDIR\notices\tor"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 10
+ClearErrors
+SetOutPath "$PLUGINSDIR\files\notices\tor"
 File "${PAYLOAD}/notices/tor/libevent.txt"
-SetOutPath "$INSTDIR\notices\tor"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 10
+ClearErrors
+SetOutPath "$PLUGINSDIR\files\notices\tor"
 File "${PAYLOAD}/notices/tor/lyrebird.txt"
-SetOutPath "$INSTDIR\notices\tor"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 11
+ClearErrors
+SetOutPath "$PLUGINSDIR\files\notices\tor"
 File "${PAYLOAD}/notices/tor/openssl.txt"
-SetOutPath "$INSTDIR\notices\tor"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 11
+ClearErrors
+SetOutPath "$PLUGINSDIR\files\notices\tor"
 File "${PAYLOAD}/notices/tor/tor.txt"
-SetOutPath "$INSTDIR\notices\tor"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 11
+ClearErrors
+SetOutPath "$PLUGINSDIR\files\notices\tor"
 File "${PAYLOAD}/notices/tor/zlib.txt"
-SetOutPath "$INSTDIR\tor-runtime"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 11
+ClearErrors
+SetOutPath "$PLUGINSDIR\files\tor-runtime"
 File "${PAYLOAD}/tor-runtime/Expert-Bundle-16.0.4.original-package.asc"
-SetOutPath "$INSTDIR\tor-runtime"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 11
+ClearErrors
+SetOutPath "$PLUGINSDIR\files\tor-runtime"
 File "${PAYLOAD}/tor-runtime/Expert-Bundle-16.0.4.original-package.sha256"
-SetOutPath "$INSTDIR\tor-runtime\data"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 11
+ClearErrors
+SetOutPath "$PLUGINSDIR\files\tor-runtime\data"
 File "${PAYLOAD}/tor-runtime/data/geoip"
-SetOutPath "$INSTDIR\tor-runtime\data"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 20
+ClearErrors
+SetOutPath "$PLUGINSDIR\files\tor-runtime\data"
 File "${PAYLOAD}/tor-runtime/data/geoip6"
-SetOutPath "$INSTDIR\tor-runtime\data"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 37
+ClearErrors
+SetOutPath "$PLUGINSDIR\files\tor-runtime\data"
 File "${PAYLOAD}/tor-runtime/data/torrc-defaults"
-SetOutPath "$INSTDIR\tor-runtime\docs"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 37
+ClearErrors
+SetOutPath "$PLUGINSDIR\files\tor-runtime\docs"
 File "${PAYLOAD}/tor-runtime/docs/conjure.txt"
-SetOutPath "$INSTDIR\tor-runtime\docs"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 37
+ClearErrors
+SetOutPath "$PLUGINSDIR\files\tor-runtime\docs"
 File "${PAYLOAD}/tor-runtime/docs/libevent.txt"
-SetOutPath "$INSTDIR\tor-runtime\docs"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 37
+ClearErrors
+SetOutPath "$PLUGINSDIR\files\tor-runtime\docs"
 File "${PAYLOAD}/tor-runtime/docs/lyrebird.txt"
-SetOutPath "$INSTDIR\tor-runtime\docs"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 37
+ClearErrors
+SetOutPath "$PLUGINSDIR\files\tor-runtime\docs"
 File "${PAYLOAD}/tor-runtime/docs/openssl.txt"
-SetOutPath "$INSTDIR\tor-runtime\docs"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 37
+ClearErrors
+SetOutPath "$PLUGINSDIR\files\tor-runtime\docs"
 File "${PAYLOAD}/tor-runtime/docs/tor.txt"
-SetOutPath "$INSTDIR\tor-runtime\docs"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 37
+ClearErrors
+SetOutPath "$PLUGINSDIR\files\tor-runtime\docs"
 File "${PAYLOAD}/tor-runtime/docs/zlib.txt"
-SetOutPath "$INSTDIR\tor-runtime\tor\pluggable_transports"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 37
+ClearErrors
+SetOutPath "$PLUGINSDIR\files\tor-runtime\tor\pluggable_transports"
 File "${PAYLOAD}/tor-runtime/tor/pluggable_transports/lyrebird.exe"
-SetOutPath "$INSTDIR\tor-runtime\tor\pluggable_transports"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 56
+ClearErrors
+SetOutPath "$PLUGINSDIR\files\tor-runtime\tor\pluggable_transports"
 File "${PAYLOAD}/tor-runtime/tor/pluggable_transports/pt_config.json"
-SetOutPath "$INSTDIR\tor-runtime\tor"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 56
+ClearErrors
+SetOutPath "$PLUGINSDIR\files\tor-runtime\tor"
 File "${PAYLOAD}/tor-runtime/tor/tor.exe"
-SetOutPath "$INSTDIR"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 65
+ClearErrors
+SetOutPath "$PLUGINSDIR\files"
 File "${PAYLOAD}/Начало.txt"
-SetOutPath "$INSTDIR"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 65
+ClearErrors
+SetOutPath "$PLUGINSDIR\files"
 File "${PAYLOAD}/Проверка.txt"
+IfErrors fl_install_fail
+!insertmacro ReportProgress 66

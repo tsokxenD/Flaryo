@@ -9,7 +9,7 @@ Name "Flaryo"
 OutFile "${OUTFILE}"
 InstallDir "$LOCALAPPDATA\Programs\Flaryo"
 ManifestDPIAware true
-InstallColors F5F2EF 252426
+; Native services remain functional even without a WebView runtime.
 InstProgressFlags smooth colored
 ShowInstDetails nevershow
 VIProductVersion "${APP_VERSION}.0"
@@ -29,40 +29,17 @@ VIAddVersionKey /LANG=1049 "OriginalFilename" "Flaryo-Setup.exe"
 !define MUI_UNICON "${PAYLOAD}\Emberlane.ico"
 !include nsDialogs.nsh
 !include FileFunc.nsh
-!define MUI_BGCOLOR "252426"
-!define MUI_TEXTCOLOR "F5F2EF"
-!define MUI_CUSTOMFUNCTION_GUIINIT FlaryoFrame
-!define MUI_WELCOMEFINISHPAGE_BITMAP "ui/flaryo-rail.bmp"
-!define MUI_WELCOMEFINISHPAGE_BITMAP_STRETCH FitControl
-!define MUI_INSTFILESPAGE_COLORS "F5F2EF 252426"
 Var FlDesktop
 Var FlStartup
 Var FlStart
 Var FlUpgrade
 Var FlRegistryLocation
 Var FlStartupConflict
-Var FlFinishText
 Var FlValid
-Var FlPane
-Var FlBitmap
-Var FlPathControl
-Var FlBrowse
-Var FlDeskControl
-Var FlRunControl
-Var FlStartControl
-Var FlFontTitle
-Var FlFontCaption
-Var FlFontStrong
-Page custom FlaryoOptions FlaryoOptionsLeave
-!define MUI_PAGE_CUSTOMFUNCTION_SHOW FlaryoProgress
+Var FlSession
+Var FlStatus
+; Interactive .onInit runs our full window before native installer pages.
 !insertmacro MUI_PAGE_INSTFILES
-!define MUI_FINISHPAGE_TITLE "Flaryo установлен"
-!define MUI_FINISHPAGE_TEXT "$FlFinishText"
-!define MUI_FINISHPAGE_TEXT_LARGE
-!define MUI_FINISHPAGE_RUN "$INSTDIR\Emberlane.exe"
-!define MUI_FINISHPAGE_RUN_TEXT "Открыть Flaryo"
-!define MUI_FINISHPAGE_RUN_NOTCHECKED
-!insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "Russian"
@@ -71,6 +48,11 @@ Var DesktopLink
 Var StartLink
 Var CheckLink
 Var Reference
+
+!macro ReportProgress PERCENT
+  StrCmp $FlStatus "" +2
+  WriteINIStr "$FlStatus" state progress "${PERCENT}"
+!macroend
 
 Function .onInit
   SetShellVarContext current
@@ -88,11 +70,87 @@ Function .onInit
     Abort
   ${EndIf}
   Call FlaryoInitChoices
+  StrCpy $FlSession ""
+  StrCpy $FlStatus ""
+  InitPluginsDir
+  SetOutPath "$PLUGINSDIR"
+  File /oname=Flaryo-InstallUI.exe "Flaryo-InstallUI.exe"
+  IfSilent fl_silent fl_interactive
+fl_interactive:
+  FileOpen $0 "$PLUGINSDIR\ui.ini" w
+  FileWriteWord $0 0xFEFF
+  FileClose $0
+  WriteINIStr "$PLUGINSDIR\ui.ini" ui backend "$EXEPATH"
+  WriteINIStr "$PLUGINSDIR\ui.ini" ui path "$INSTDIR"
+  WriteINIStr "$PLUGINSDIR\ui.ini" ui upgrade "$FlUpgrade"
+  WriteINIStr "$PLUGINSDIR\ui.ini" ui foreign "$FlStartupConflict"
+  WriteINIStr "$PLUGINSDIR\ui.ini" ui desktop "$FlDesktop"
+  WriteINIStr "$PLUGINSDIR\ui.ini" ui start "$FlStart"
+  WriteINIStr "$PLUGINSDIR\ui.ini" ui startup "$FlStartup"
+  ClearErrors
+  ExecWait '"$PLUGINSDIR\Flaryo-InstallUI.exe" --parent "$PLUGINSDIR\ui.ini"' $0
+  IfErrors fl_runtime
+  StrCmp $0 0 fl_success
+  StrCmp $0 2 fl_cancel fl_runtime
+fl_runtime:
+  MessageBox MB_ICONEXCLAMATION|MB_YESNO|MB_DEFBUTTON2 "Не удалось открыть интерфейс установки. Требуется Microsoft Edge WebView2 Runtime. Открыть официальную страницу Microsoft? Загрузка и установка среды выполняются отдельно." IDNO fl_cancel
+  ExecShell "open" "https://developer.microsoft.com/microsoft-edge/webview2/"
+fl_cancel:
+  SetErrorLevel 2
+  Quit
+fl_success:
+  SetErrorLevel 0
+  Quit
+fl_silent:
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/FLARYOSESSION=" $1
+  IfErrors fl_no_session
+  StrLen $2 $1
+  StrCmp $2 32 0 fl_bad
+  StrCpy $2 0
+fl_check_id:
+  StrCpy $3 $1 1 $2
+  StrCmp $3 "" fl_good_id
+  StrCpy $4 "0123456789abcdef"
+fl_check_char:
+  StrCpy $5 $4 1
+  StrCmp $5 "" fl_bad
+  StrCmp $3 $5 fl_next_id
+  StrCpy $4 $4 "" 1
+  Goto fl_check_char
+fl_next_id:
+  IntOp $2 $2 + 1
+  Goto fl_check_id
+fl_good_id:
+  StrCpy $FlSession "$TEMP\Flaryo-Setup-$1"
+  StrCpy $FlStatus "$FlSession\status.ini"
+  IfFileExists "$FlSession\choices.ini" 0 fl_bad
+  ReadINIStr $0 "$FlSession\choices.ini" choices path
+  StrCmp $0 "" fl_bad
+  StrCmp $FlUpgrade 1 0 fl_setdir
+  StrCmp $0 $FlRegistryLocation 0 fl_bad
+fl_setdir:
+  StrCpy $INSTDIR "$0"
+  ReadINIStr $FlDesktop "$FlSession\choices.ini" choices desktop
+  ReadINIStr $FlStart "$FlSession\choices.ini" choices start
+  ReadINIStr $FlStartup "$FlSession\choices.ini" choices startup
+  StrCmp $FlDesktop 1 fl_b1
+  StrCmp $FlDesktop 0 0 fl_bad
+fl_b1:
+  StrCmp $FlStart 1 fl_b2
+  StrCmp $FlStart 0 0 fl_bad
+fl_b2:
+  StrCmp $FlStartup 1 fl_no_session
+  StrCmp $FlStartup 0 0 fl_bad
+fl_no_session:
   Call FlaryoValidateTarget
-  StrCmp $FlValid "1" +4
-  MessageBox MB_ICONSTOP|MB_OK "Папка установки занята или не принадлежит этой копии. Ничего не изменено." /SD IDOK
+  StrCmp $FlValid "1" fl_init_ready
+fl_bad:
   SetErrorLevel 1
   Abort
+fl_init_ready:
+
 FunctionEnd
 
 Section "Flaryo" install
@@ -105,8 +163,32 @@ Section "Flaryo" install
   SetErrorLevel 1
   Abort
   SetOverwrite on
+  SetOutPath "$PLUGINSDIR"
+  File /oname=payload-manifest.json "payload-manifest.json"
+  ; Nothing in the target or registry changes until ALL stage files have verified.
   !include "payload-install.nsh"
+  SetOutPath "$PLUGINSDIR\files"
+  ClearErrors
+  WriteUninstaller "$PLUGINSDIR\files\Uninstall.exe"
+  IfErrors fl_install_fail
+  FileOpen $0 "$PLUGINSDIR\files\Emberlane.Installation" w
+  IfErrors fl_install_fail
+  FileWrite $0 "${OWNER}"
+  IfErrors fl_install_fail
+  FileClose $0
+  FileOpen $0 "$PLUGINSDIR\worker.ini" w
+  FileWriteWord $0 0xFEFF
+  FileClose $0
+  WriteINIStr "$PLUGINSDIR\worker.ini" worker backend "$EXEPATH"
+  WriteINIStr "$PLUGINSDIR\worker.ini" worker path "$INSTDIR"
+  WriteINIStr "$PLUGINSDIR\worker.ini" worker upgrade "$FlUpgrade"
+  WriteINIStr "$PLUGINSDIR\worker.ini" worker status "$FlStatus"
+  ClearErrors
+  ExecWait '"$PLUGINSDIR\Flaryo-InstallUI.exe" --commit "$PLUGINSDIR\worker.ini"' $0
+  IfErrors fl_install_fail
+  StrCmp $0 0 0 fl_install_fail
   SetOutPath "$INSTDIR"
+  !insertmacro ReportProgress 92
   StrCpy $9 '"$INSTDIR\Emberlane.exe" "%1"'
   ReadRegStr $8 HKCU "Software\Classes\emberlane\shell\open\command" ""
   ${If} $8 == ""
@@ -116,10 +198,6 @@ Section "Flaryo" install
     WriteRegStr HKCU "Software\Classes\emberlane\shell\open\command" "" '$9'
   ${EndIf}
 
-  WriteUninstaller "$INSTDIR\Uninstall.exe"
-  FileOpen $0 "$INSTDIR\Emberlane.Installation" w
-  FileWrite $0 "${OWNER}"
-  FileClose $0
   WriteRegStr HKCU "${UNINSTALLKEY}" "DisplayName" "Flaryo"
   WriteRegStr HKCU "${UNINSTALLKEY}" "DisplayVersion" "${APP_VERSION}"
   WriteRegStr HKCU "${UNINSTALLKEY}" "InstallLocation" "$INSTDIR"
@@ -200,7 +278,22 @@ fl_copy_start:
   WriteRegStr HKCU "${UNINSTALLKEY}" "StartLink" "Flaryo"
 done:
   Call FlaryoCommitStartup
-  StrCpy $FlFinishText "Всё готово. Для подключения откройте Flaryo и нажмите кнопку запуска. Для интерфейса нужен Microsoft Edge WebView2."
+  ; Confirm actual registered location and owned program before signalling the UI.
+  ReadRegStr $0 HKCU "${UNINSTALLKEY}" "InstallLocation"
+  StrCmp $0 "$INSTDIR" 0 fl_install_fail
+  ReadRegStr $0 HKCU "${UNINSTALLKEY}" "DisplayVersion"
+  StrCmp $0 "${APP_VERSION}" 0 fl_install_fail
+  IfFileExists "$INSTDIR\Uninstall.exe" 0 fl_install_fail
+  IfFileExists "$INSTDIR\Emberlane.exe" 0 fl_install_fail
+  StrCmp $FlStatus "" fl_install_done
+  WriteINIStr "$FlStatus" state done 1
+fl_install_done:
+  SetErrorLevel 0
+  Goto fl_section_end
+fl_install_fail:
+  SetErrorLevel 1
+  Abort
+fl_section_end:
 SectionEnd
 
 Function un.onInit

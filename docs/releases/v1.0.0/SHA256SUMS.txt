@@ -1,2 +1,2 @@
-b5e1416a7b321a1c8e101df3dec621cc737e26991a386150fdb2b6894841f2c8  Flaryo-1.0.0-Windows-Setup.zip
+01ea46b9ddbbaf6fd25eefa4f91b53b72971a36b42fce309c4143aac8c5b04e2  Flaryo-1.0.0-Windows-Setup.zip
 ac854c4669cb20a1b514cab73bc59277a8c9e4ea79c7dddcbf9afc074fc30773  Flaryo-1.0.0-Android.apk

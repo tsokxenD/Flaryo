@@ -53,7 +53,19 @@ with tempfile.TemporaryDirectory() as tmp:
    # Adding a single host cannot silently exempt the entire site/CDN. The
    # explicit opt-in is a single UI action and preserves unrelated rules.
    expect(page.locator('#faceit-companion')).to_be_hidden()
-   page.locator('#domain').fill('www.faceit.com');page.locator('#domain').press('Enter')
+   page.locator('#domain').fill('www.faceit.com');expect(page.locator('#faceit-companion')).to_be_hidden()
+   page.locator('#domain').press('Enter');expect(page.locator('.dom-name',has_text='www.faceit.com')).to_be_visible()
+   expect(page.locator('#faceit-companion')).to_be_hidden();expect(page.locator('#faceit-add')).to_be_disabled()
+   assert get(addr)['config']['faceitAppSelected'] is False
+   assert {x['host'] for x in get(addr)['config']['rules']}=={'checked.example','www.faceit.com'}
+   client=r'C:\Users\QA\AppData\Local\FACEIT\app-2.11.5\FACEIT.exe'
+   # The portable launcher lacks Windows' LocalAppData identity. Project only
+   # its OS-specific status bit; rules, toggle actions and persistence stay real.
+   def project_windows_status(route):
+    response=route.fetch();body=response.json();body['config']['faceitAppSelected']=client in body['config']['directApps']
+    route.fulfill(response=response,json=body)
+   page.route('**/api/status',project_windows_status)
+   page.evaluate("p=>act('appToggle',{path:p}).then(refresh)",client)
    expect(page.locator('#faceit-companion')).to_be_visible()
    assert {x['host'] for x in get(addr)['config']['rules']}=={'checked.example','www.faceit.com'}
    page.locator('#faceit-add').click()
@@ -61,6 +73,12 @@ with tempfile.TemporaryDirectory() as tmp:
    expect(page.locator('#faceit-add')).to_be_disabled()
    expected={'checked.example':False,'www.faceit.com':False,'faceit.com':True,'assets.faceit-cdn.net':False,'cdn-frontend.faceit-cdn.net':False}
    assert {x['host']:x.get('subdomains',False) for x in get(addr)['config']['rules']}==expected
+   page.locator('#apps-tab').click()
+   page.get_by_role('switch',name='Напрямую для FACEIT',exact=True).click()
+   page.locator('#sites-tab').click();expect(page.locator('#faceit-companion')).to_be_hidden()
+   assert get(addr)['config']['directApps']==[]
+   assert {x['host']:x.get('subdomains',False) for x in get(addr)['config']['rules']}==expected
+   page.unroute('**/api/status',project_windows_status)
    for host in ['*.faceit.com','assets.faceit-cdn.net','cdn-frontend.faceit-cdn.net','www.faceit.com']:
     page.get_by_role('button',name='Убрать '+host,exact=True).click()
     expect(page.get_by_role('button',name='Убрать '+host,exact=True)).to_have_count(0)

@@ -78,6 +78,18 @@ func faceitProductKey(path, local string) string {
 	return "faceit:" + root
 }
 
+// This is a projection of the user's saved direct rules, not another setting
+// or a catalogue search. A selected client can outlive the particular app-X.Y.Z
+// executable after an update; use the same identity as the native router.
+func (c Settings) faceitAppSelected(local string) bool {
+	for _, path := range c.DirectApps {
+		if faceitProductKey(path, local) != "" {
+			return true
+		}
+	}
+	return false
+}
+
 // Only product-bundled web renderers (not a shared system WebView2 runtime)
 // can inherit a selected app. All intermediate processes must be the product
 // itself or known renderer helpers under the selected installation directory.

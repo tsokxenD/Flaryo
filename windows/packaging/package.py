@@ -12,13 +12,20 @@ SEVEN=Path(os.environ.get('SEVENZIP',ROOT/'toolkit/seven/usr/lib/7zip/7z'))
 files=sorted(f for f in P.rglob('*') if f.is_file() and not f.is_symlink())
 assert all(not re.search(r'[\x00-\x1f"$]',str(f.relative_to(P))) for f in files)
 assert all((P/k).is_file() for k in ('Emberlane.exe','Emberlane.ico','tor-runtime/tor/tor.exe','tor-runtime/tor/pluggable_transports/lyrebird.exe','tor-runtime/data/geoip'))
-inst=[];rem=[]
+# Compile the local Win32 host from the same tree. No runtime downloads.
+goenv=dict(os.environ, GOOS="windows", GOARCH="amd64", CGO_ENABLED="0")
+subprocess.run(["go","build","-buildvcs=false","-trimpath","-ldflags","-H=windowsgui -s -w","-o",str(S/"Flaryo-InstallUI.exe"),"./packaging/setupui"],cwd=ROOT,env=goenv,check=True)
+manifest=[{"name":f.relative_to(P).as_posix(),"sha256":hashlib.sha256(f.read_bytes()).hexdigest(),"size":f.stat().st_size} for f in files]
+(S/"payload-manifest.json").write_text(json.dumps(manifest,ensure_ascii=False),"utf-8")
+inst=[];rem=[];total=sum(f.stat().st_size for f in files);copied=0
 for f in files:
     rel=f.relative_to(P)
     parent=str(rel.parent).replace('/','\\')
     path=str(rel).replace('/','\\')
     out='$INSTDIR' if parent=='.' else f'$INSTDIR\\{parent}'
-    inst.extend([f'SetOutPath "{out}"',f'File "${{PAYLOAD}}/{rel.as_posix()}"'])
+    out=out.replace('$INSTDIR',r'$PLUGINSDIR\files')
+    copied+=f.stat().st_size
+    inst.extend(['ClearErrors', f'SetOutPath "{out}"',f'File "${{PAYLOAD}}/{rel.as_posix()}"', 'IfErrors fl_install_fail',f'!insertmacro ReportProgress {int(66*copied/total)}'])
     rem.append(f'Delete "$INSTDIR\\{path}"')
 for old in ('tor-runtime\\tor\\tor-gencert.exe','tor-runtime\\tor\\pluggable_transports\\conjure-client.exe','tor-runtime\\tor\\pluggable_transports\\README.CONJURE.md'):
     rem.append(f'Delete "$INSTDIR\\{old}"')
@@ -41,8 +48,11 @@ if verify.exists():shutil.rmtree(verify)
 verify.mkdir()
 subprocess.run([str(SEVEN),'x','-y',f'-o{verify}',str(out)],check=True,stdout=subprocess.DEVNULL)
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+assert sha(verify/'$PLUGINSDIR'/'Flaryo-InstallUI.exe')==sha(S/'Flaryo-InstallUI.exe')
+assert sha(verify/'$PLUGINSDIR'/'payload-manifest.json')==sha(S/'payload-manifest.json')
+assert not list(verify.rglob('flaryo-rail.bmp'))
 for f in files:
-    d=verify/f.relative_to(P)
+    d=verify/'$PLUGINSDIR'/'files'/f.relative_to(P)
     assert d.is_file() and sha(d)==sha(f),str(d)
 zname=REL/'Flaryo-1.0.0-Windows-Setup.zip'
 with zipfile.ZipFile(zname,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as z:
