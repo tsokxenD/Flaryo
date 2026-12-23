@@ -233,8 +233,8 @@ func TestTorProcessLifecycleAndImmediateRestart(t *testing.T) {
 	defer relay.shutdown()
 	manager := newTor(root, engine, relay, root)
 	defer manager.stop()
-	for i := 0; i < 2; i++ {
-		manager.start(Settings{Region: "auto"})
+	for i, cfg := range []Settings{{Region: "auto"}, {Region: "auto", Bridge: fixtureBridge}} {
+		manager.start(cfg)
 		until := time.Now().Add(6 * time.Second)
 		for manager.snapshot().State != "ready" && time.Now().Before(until) {
 			if s := manager.snapshot(); s.State == "failed" {
@@ -244,6 +244,27 @@ func TestTorProcessLifecycleAndImmediateRestart(t *testing.T) {
 		}
 		if manager.snapshot().State != "ready" {
 			t.Fatal("failed to authenticate with fixture process")
+		}
+		files, err := filepath.Glob(filepath.Join(root, "tor-run-*", "torrc"))
+		if err != nil || len(files) != 1 {
+			t.Fatal("missing active process configuration")
+		}
+		torrc, err := os.ReadFile(files[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, _, err := preferredBridgeLines(cfg.Bridge)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := []string{}
+		for _, v := range strings.Split(string(torrc), "\n") {
+			if strings.HasPrefix(v, "Bridge ") {
+				got = append(got, strings.TrimPrefix(v, "Bridge "))
+			}
+		}
+		if strings.Join(got, "\n") != strings.Join(want, "\n") || i == 0 && len(got) != 2 || i == 1 && len(got) != 1 {
+			t.Fatal("Tor child received the wrong active bridge set")
 		}
 		manager.stop()
 		if manager.snapshot().State != "off" {

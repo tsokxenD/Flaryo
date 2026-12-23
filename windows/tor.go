@@ -168,17 +168,29 @@ func (t *torManager) run(ctx context.Context, g uint64, cfg Settings) {
 		fail("Нет доступа к папке подключения.")
 		return
 	}
-	if cfg.Bridge != "" {
-		lines, e := bridgeLines(cfg.Bridge)
-		if e != nil || len(lines) == 0 {
+	// With no explicit user override, bootstrap the public pair bundled in
+	// this build before touching any cached or online distribution source.
+	first, manual, err := preferredBridgeLines(cfg.Bridge)
+	if err != nil {
+		if manual {
 			fail("Сохранённые мосты имеют неподдерживаемый формат.", "manual-format")
-			return
+		} else {
+			fail("Встроенные настройки повреждены. Переустанови Emberlane.")
 		}
-		_, _, msg := t.attempt(ctx, g, cfg, persist, lines, false, nil)
+		return
+	}
+	if manual {
+		_, _, msg := t.attempt(ctx, g, cfg, persist, first, false, nil)
 		fail(msg, "manual-connect")
 		return
 	}
-	cached := cachedBridges(persist, time.Now())
+	t.update(g, "connecting", "Подключаемся через встроенные мосты…", 0, 0)
+	wasReady, networkFailed, msg := t.attempt(ctx, g, cfg, persist, first, false, nil, 55*time.Second)
+	if !mayFallBackFromPreferred(ctx, wasReady, networkFailed) {
+		fail(msg)
+		return
+	}
+	cached := newBridgeCandidates(cachedBridges(persist, time.Now()), first)
 	cacheFailed := t.skipRecentlyFailedCache(cfg.Region, cached, time.Now())
 	if len(cached) > 0 && !cacheFailed {
 		t.update(g, "connecting", "Подключаемся через сохранённый мост…", 0, 0)
@@ -199,7 +211,7 @@ func (t *torManager) run(ctx context.Context, g uint64, cfg Settings) {
 		if ctx.Err() != nil {
 			return
 		}
-		stale := cachedBridgesFor(persist, time.Now(), 28*24*time.Hour)
+		stale := newBridgeCandidates(cachedBridgesFor(persist, time.Now(), 28*24*time.Hour), first)
 		if len(cached) == 0 && len(stale) > 0 {
 			t.update(g, "connecting", "Пробуем мосты из прошлых подключений…", 0, 0)
 			connected, _, _ := t.attempt(ctx, g, cfg, persist, stale, true, func() { saveBridgeCache(persist, time.Now(), stale) }, 45*time.Second)
@@ -219,7 +231,7 @@ func (t *torManager) run(ctx context.Context, g uint64, cfg Settings) {
 		fail("Не удалось запросить мост у Tor. Можно добавить официальный мост вручную.", "network")
 		return
 	}
-	tried := []string{}
+	tried := append([]string(nil), first...)
 	if cacheFailed {
 		tried = append(tried, cached...)
 	}
@@ -257,7 +269,7 @@ func (t *torManager) run(ctx context.Context, g uint64, cfg Settings) {
 		fail("Tor повторно выдал те же недоступные мосты. Других пока нет.", "bridge-bootstrap")
 		return
 	}
-	_, _, msg := t.attempt(ctx, g, cfg, persist, other, false, func() { saveBridgeCache(persist, time.Now(), other) }, 60*time.Second)
+	_, _, msg = t.attempt(ctx, g, cfg, persist, other, false, func() { saveBridgeCache(persist, time.Now(), other) }, 60*time.Second)
 	fail(msg, "bridge-bootstrap")
 }
 
