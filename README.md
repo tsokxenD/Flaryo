@@ -8,6 +8,13 @@
 
 ![Главное окно Emberlane для Windows в тёмной теме](windows/docs/home.png)
 
+### Android
+
+<p>
+  <img src="docs/assets/android-home-dark.png" width="260" alt="Главный экран Android: подключение выключено, тёмная тема">
+  <img src="docs/assets/android-regions-light.png" width="260" alt="Карта и список регионов на Android, светлая тема">
+</p>
+
 ## Быстрый старт
 
 **Windows 10/11, x64.** Распакуйте ZIP, запустите `Emberlane-Setup.exe` и завершите мастер. Затем нажмите **Подключить**. Установка рассчитана на текущего пользователя; для отображения окна требуется Microsoft Edge WebView2.
