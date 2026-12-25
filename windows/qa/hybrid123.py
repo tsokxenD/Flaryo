@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory() as tmp:
    v=get(addr);assert v['tor']['state']=='off' and not v['regionScan']['running']
    assert all(x['status']=='error' and not x.get('ms') for x in v['regionScan']['rows'].values())
    fi=page.locator('button.region-item[data-region="fi"]');fi.click();expect(fi).to_have_attribute('aria-pressed','true');page.locator('#region-done').click();expect(page.locator('#region-dialog')).not_to_be_visible();assert get(addr)['config']['region']=='fi'
-   page.locator('#quick-prefs').click();page.locator('[data-theme-choice=light]').click();expect(page.locator('[data-theme-choice=light]')).to_have_attribute('aria-pressed','true')
+   page.locator('#quick-prefs').click();page.locator('#open-themes').click();page.locator('[data-theme-choice=light]').click();expect(page.locator('[data-theme-choice=light]')).to_have_attribute('aria-pressed','true')
    page.locator('#revisit-welcome').click();expect(page.locator('#welcome')).to_be_visible();expect(page.locator('#rail')).not_to_be_visible();page.locator('#welcome-skip').click();expect(page.locator('#welcome')).not_to_be_visible();assert get(addr)['tor']['state']=='off';page.locator('#quick-prefs').click()
    page.locator('#reduced').click();expect(page.locator('#reduced')).to_have_attribute('aria-checked','true')
    page.locator('#browser-button').click();expect(page.locator('#browser-button')).to_have_attribute('aria-checked','false')

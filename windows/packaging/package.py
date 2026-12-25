@@ -56,7 +56,7 @@ assert not list(verify.rglob('flaryo-rail.bmp'))
 for f in files:
     d=verify/'$PLUGINSDIR'/'files'/f.relative_to(P)
     assert d.is_file() and sha(d)==sha(f),str(d)
-zname=REL/'Flaryo-1.0.1a-Windows-Setup.zip'
+zname=REL/'Flaryo-1.0.2-Windows-Setup.zip'
 with zipfile.ZipFile(zname,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as z:
     z.write(out,out.name)
     z.writestr('Установка.txt',(S/'Установка.txt').read_text().encode('utf-8-sig'))
@@ -64,11 +64,11 @@ with zipfile.ZipFile(zname) as z:
     assert not z.testzip() and hashlib.sha256(z.read(out.name)).hexdigest()==sha(out)
 # In-app updates are not NSIS packages. Both binaries are the very same
 # files extracted and verified above; no shortcuts, runtime or user files.
-update=REL/'Flaryo-1.0.1a-Windows-Update.zip'
+update=REL/'Flaryo-1.0.2-Windows-Update.zip'
 bins=[P/'Flaryo-Updater.exe',P/'Emberlane.exe']
 entries=[{'name':f.name,'size':f.stat().st_size,'sha256':sha(f)} for f in bins]
 with zipfile.ZipFile(update,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as z:
-    z.writestr('manifest.json',json.dumps({'version':'1.0.1a','files':entries},separators=(',',':')))
+    z.writestr('manifest.json',json.dumps({'version':'1.0.2','files':entries},separators=(',',':')))
     for f in bins:z.write(f,f.name)
 with zipfile.ZipFile(update) as z:
     assert not z.testzip()

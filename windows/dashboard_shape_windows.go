@@ -97,7 +97,7 @@ func (s *dashboardHook) shape(h uintptr, compact, reduce bool) {
 		s.finishFrame(h)
 	}
 }
-func (d *dashboardWindow) setSetupMode(compact, reduce bool) {
+func (d *nativeDashboard) setSetupMode(compact, reduce bool) {
 	d.mu.Lock()
 	old := d.compact
 	d.compact = compact

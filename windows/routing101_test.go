@@ -101,7 +101,7 @@ func TestReleaseDiscoveryFromExisting100(t *testing.T) {
 	c.start(true)
 	c.wg.Wait()
 	s := c.view()
-	if version != "1.0.1a" || s.State != "available" || s.Latest != "1.0.1" || !strings.HasSuffix(s.Asset, "/v1.0.1/Flaryo-1.0.1-Windows-Setup.zip") {
+	if version != "1.0.2" || s.State != "available" || s.Latest != "1.0.1" || !strings.HasSuffix(s.Asset, "/v1.0.1/Flaryo-1.0.1-Windows-Setup.zip") {
 		t.Fatal(s)
 	}
 }

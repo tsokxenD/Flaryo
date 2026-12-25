@@ -184,12 +184,6 @@ func (t *torManager) run(ctx context.Context, g uint64, cfg Settings) {
 		fail(msg, "manual-connect")
 		return
 	}
-	t.update(g, "connecting", "Подключаемся через встроенные мосты…", 0, 0)
-	wasReady, networkFailed, msg := t.attempt(ctx, g, cfg, persist, first, false, nil, 55*time.Second)
-	if !mayFallBackFromPreferred(ctx, wasReady, networkFailed) {
-		fail(msg)
-		return
-	}
 	cached := newBridgeCandidates(cachedBridges(persist, time.Now()), first)
 	cacheFailed := t.skipRecentlyFailedCache(cfg.Region, cached, time.Now())
 	if len(cached) > 0 && !cacheFailed {
@@ -204,6 +198,12 @@ func (t *torManager) run(ctx context.Context, g uint64, cfg Settings) {
 		}
 		t.rememberCachedFailure(cfg.Region, cached, time.Now())
 		cacheFailed = true
+	}
+	t.update(g, "connecting", "Подключаемся через встроенные мосты…", 0, 0)
+	wasReady, networkFailed, msg := t.attempt(ctx, g, cfg, persist, first, false, func() { saveBridgeCache(persist, time.Now(), first) }, 55*time.Second)
+	if !mayFallBackFromPreferred(ctx, wasReady, networkFailed) {
+		fail(msg)
+		return
 	}
 	t.update(g, "bridge", "Ищем рабочий мост…", 0, 0)
 	lines, source, usedRelay, e := t.lookupBridges(ctx, g, false, false)
@@ -370,6 +370,7 @@ func (t *torManager) attempt(ctx context.Context, g uint64, cfg Settings, persis
 	diag := &torDiagnosis{wake: make(chan struct{}, 1)}
 	cmd.Stdout = diag
 	cmd.Stderr = diag
+	transportMemory(cmd)
 	prepareChild(cmd)
 	if e = cmd.Start(); e != nil {
 		return false, false, "Не удалось запустить модуль подключения. Попробуй переустановить Flaryo."

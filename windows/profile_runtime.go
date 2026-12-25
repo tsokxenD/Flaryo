@@ -150,6 +150,7 @@ func (t *torManager) runImported(ctx context.Context, g uint64, s profileServer,
 	cmd.Dir = filepath.Dir(engine)
 	cmd.Stdin = bytes.NewReader(content)
 	cmd.Stdout, cmd.Stderr = io.Discard, io.Discard
+	transportMemory(cmd)
 	prepareChild(cmd)
 	if e = cmd.Start(); e != nil {
 		fail("Не удалось запустить модуль подписок.")

@@ -3,6 +3,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -14,12 +15,13 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-type dashboardWindow struct {
+type nativeDashboard struct {
 	mu                 sync.Mutex
 	view               webview.WebView
 	starting, finished bool
 	wantShown          bool
 	compact            bool
+	worker             bool
 }
 
 var showDash = syscall.NewLazyDLL("user32.dll").NewProc("ShowWindow")
@@ -62,6 +64,7 @@ const (
 
 var dashLaunchOnce sync.Once
 var dashLaunchBrush, dashLightBrush, dashLaunchCallback uintptr
+var themeBrushes sync.Map
 var dashInitialWindows sync.Map // keyed by this process's owner GUI thread ID
 
 type dashCreatedMessage struct {
@@ -72,7 +75,7 @@ type dashCreatedMessage struct {
 
 type dashStartupFrame struct {
 	window    uintptr
-	dashboard *dashboardWindow
+	dashboard *nativeDashboard
 }
 
 func setFixedDashboardFrame(h uintptr) {
@@ -87,6 +90,15 @@ func paintDashboardBeforeShow(h uintptr) {
 	brush := dashLaunchBrush
 	if dashBright.Load() {
 		brush = dashLightBrush
+	}
+	if palette, ok := chosenPalette(); ok {
+		c := palette.bg.bgr()
+		if old, found := themeBrushes.Load(c); found {
+			brush = old.(uintptr)
+		} else if b, _, _ := dashBrush.Call(c); b != 0 {
+			themeBrushes.Store(c, b)
+			brush = b
+		}
 	}
 	if brush != 0 {
 		// The class brush is kept alive for the life of the application.
@@ -131,12 +143,15 @@ func dashboardCreateHook(code int, wp, lp uintptr) uintptr {
 	return r
 }
 
-func prepareDashboardStartup(d *dashboardWindow) (*dashStartupFrame, func()) {
+func prepareDashboardStartup(d *nativeDashboard) (*dashStartupFrame, func()) {
 	// WebView2 reads this before controller creation. Applying the color after
 	// construction leaves the renderer's default white frame visible on cold start.
 	argb := dashLaunchARGB
 	if dashBright.Load() {
 		argb = "FFF9F9F9"
+	}
+	if p, ok := chosenPalette(); ok {
+		argb = fmt.Sprintf("FF%02X%02X%02X", p.bg.R, p.bg.G, p.bg.B)
 	}
 	_ = os.Setenv("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", argb)
 	s := &dashStartupFrame{dashboard: d}
@@ -204,7 +219,7 @@ const (
 )
 
 type dashboardHook struct {
-	d            *dashboardWindow
+	d            *nativeDashboard
 	eval         func(string)
 	moving       bool
 	frame        dashShapeAnim
@@ -300,7 +315,20 @@ func dashSubclassProc(h, msg, wparam, lparam, id, _ uintptr) uintptr {
 			if !quitting {
 				// HWND visibility does not reliably update WebView2's document.hidden.
 				s.setMoving(true)
-				showDash.Call(h, 0) // X hides; the tray can reopen the same WebView.
+				showDash.Call(h, 0) // X hides, then the isolated UI process can release the entire WebView2 tree.
+				if s.d.worker {
+					// Destroy the actual owner window on its GUI thread, let
+					// the native WebView run loop unwind, and then end only
+					// this disposable dashboard process.
+					if s.eval != nil {
+						s.d.mu.Lock()
+						s.d.finished = true
+						s.d.mu.Unlock()
+						dashDestroy.Call(h)
+					} else {
+						go func() { os.Exit(0) }()
+					}
+				}
 				return 0
 			}
 		case dashWMNCDestroy:
@@ -312,7 +340,7 @@ func dashSubclassProc(h, msg, wparam, lparam, id, _ uintptr) uintptr {
 	r, _, _ := dashNextSubclass.Call(h, msg, wparam, lparam)
 	return r
 }
-func installDashboardHook(h uintptr, d *dashboardWindow, eval func(string)) {
+func installDashboardHook(h uintptr, d *nativeDashboard, eval func(string)) {
 	if prev, ok := dashHooks.Load(h); ok {
 		prev.(*dashboardHook).eval = eval
 		return
@@ -354,6 +382,12 @@ func colorDashboardTitle(h uintptr) {
 		set(19, dark)
 	} // older Windows 10 builds
 	// DWM colors (COLORREF BGR). Explicit colors work even when Windows is light (Windows 11).
+	if p, ok := chosenPalette(); ok {
+		set(35, uint32(p.bg.bgr()))
+		set(36, uint32(p.text.bgr()))
+		set(34, uint32(p.hover.bgr()))
+		return
+	}
 	if dark == 0 {
 		set(35, 0x00f9f9f9)
 		set(36, 0x002c2b29)
@@ -365,7 +399,7 @@ func colorDashboardTitle(h uintptr) {
 	set(34, 0x002f2d2b)
 }
 
-func (d *dashboardWindow) open(address, data string) {
+func (d *nativeDashboard) open(address, data string) {
 	d.mu.Lock()
 	if d.finished {
 		d.mu.Unlock()
@@ -470,9 +504,12 @@ func (d *dashboardWindow) open(address, data string) {
 		d.mu.Lock()
 		d.view = nil
 		d.mu.Unlock()
+		if d.worker {
+			os.Exit(0)
+		}
 	}()
 }
-func (d *dashboardWindow) close() {
+func (d *nativeDashboard) close() {
 	d.mu.Lock()
 	d.finished = true
 	v := d.view

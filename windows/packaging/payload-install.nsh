@@ -177,14 +177,4 @@ ClearErrors
 SetOutPath "$PLUGINSDIR\files\tor-runtime\tor"
 File "${PAYLOAD}/tor-runtime/tor/tor.exe"
 IfErrors fl_install_fail
-!insertmacro ReportProgress 65
-ClearErrors
-SetOutPath "$PLUGINSDIR\files"
-File "${PAYLOAD}/Начало.txt"
-IfErrors fl_install_fail
-!insertmacro ReportProgress 65
-ClearErrors
-SetOutPath "$PLUGINSDIR\files"
-File "${PAYLOAD}/Проверка.txt"
-IfErrors fl_install_fail
 !insertmacro ReportProgress 66

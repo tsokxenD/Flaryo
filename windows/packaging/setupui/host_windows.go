@@ -31,7 +31,7 @@ var font []byte
 
 //go:embed mark.svg
 var icon []byte
-var version = "1.0.1a"
+var version = "1.0.2"
 var previewOnly = "0"
 var user = syscall.NewLazyDLL("user32.dll")
 var kern = syscall.NewLazyDLL("kernel32.dll")

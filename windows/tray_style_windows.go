@@ -231,7 +231,7 @@ func trPanelStyle(d int32, icon uintptr) *trStyle {
 		return nil
 	}
 	refreshDashboardPalette()
-	s := &trStyle{dpi: d, palette: trayColors(dashBright.Load()), rows: map[uintptr]*trRow{}, icon: icon}
+	s := &trStyle{dpi: d, palette: dashboardTrayPalette(dashSystemLight()), rows: map[uintptr]*trRow{}, icon: icon}
 	s.brush, _, _ = dashBrush.Call(s.palette.bg.bgr())
 	s.font = trFont(d, 400)
 	s.bold = trFont(d, 600)

@@ -263,7 +263,10 @@ func TestTorProcessLifecycleAndImmediateRestart(t *testing.T) {
 				got = append(got, strings.TrimPrefix(v, "Bridge "))
 			}
 		}
-		if strings.Join(got, "\n") != strings.Join(want, "\n") || i == 0 && len(got) != 2 || i == 1 && len(got) != 1 {
+		if i == 0 {
+			want = []string{fixtureBridge}
+		}
+		if strings.Join(got, "\n") != strings.Join(want, "\n") || len(got) != 1 {
 			t.Fatal("Tor child received the wrong active bridge set")
 		}
 		manager.stop()

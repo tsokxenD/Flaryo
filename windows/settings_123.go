@@ -12,7 +12,11 @@ func supported123Region(country string) bool {
 	return false
 }
 func appearanceValid(theme string) bool {
-	return theme == "system" || theme == "light" || theme == "dark"
+	switch theme {
+	case "system", "light", "dark", "graphite", "fog", "midnight", "terminal":
+		return true
+	}
+	return false
 }
 func (a *application) overlayWanted() bool {
 	if !a.ownership.owns() {
@@ -24,6 +28,12 @@ func (a *application) overlayWanted() bool {
 }
 func (a *application) presentationAction(req action) error {
 	switch req.Op {
+	case "themePreview":
+		if !appearanceValid(req.Theme) {
+			return errors.New("Некорректная тема.")
+		}
+		a.window.previewTheme(req.Theme)
+		return nil
 	case "appearance":
 		if !appearanceValid(req.Theme) || req.ReduceMotion == nil {
 			return errors.New("Выбери тему и настройку анимации.")

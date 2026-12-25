@@ -172,7 +172,11 @@ function listSites(){
 }
 async function toggleSite(h,add){if(sitesBlocked||!data)return;if((data.config.rules||[]).some(x=>(x.subdomains?'*.':'')+x.host===h)===add){if(add)toast('Этот домен уже в списке.');return}
  sitesBlocked=true;listSites();try{await act('siteSet',{host:h,enabled:add});if(add)$('domain').value='';await refresh();toast(add?'Домен добавлен в исключения.':'Домен удалён из исключений.')}catch(e){toast(safeError(e,'Не удалось изменить правило.'))}finally{sitesBlocked=false;listSites()}}
-$('domain-form').onsubmit=e=>{e.preventDefault();try{toggleSite(readHost($('domain').value),true)}catch(err){toast(err.message)}};
+function readSiteList(raw){if(raw.length>16000)throw Error('Вставляй не больше 100 адресов за раз.');let rows=raw.trim().split(/[\s,;]+/).filter(Boolean);if(rows.length>100)throw Error('Вставляй не больше 100 адресов за раз.');if(!rows.length)throw Error('Введите домен или список сайтов.');return [...new Set(rows.map(readHost))];}
+async function addSiteList(raw){if(sitesBlocked||!data)return;let hosts=readSiteList(raw);if(hosts.length===1){return toggleSite(hosts[0],true)}sitesBlocked=true;listSites();try{await act('siteBatch',{hosts});$('domain').value='';await refresh();toast('Список сайтов обновлён.')}catch(e){toast(safeError(e,'Не удалось добавить сайты.'))}finally{sitesBlocked=false;listSites()}}
+$('domain').addEventListener('paste',e=>{const raw=e.clipboardData?.getData('text');if(!raw||!/[\r\n]/.test(raw))return;try{const rows=readSiteList(raw);e.preventDefault();$('domain').value=rows.join(', ');toast('Нажми «Добавить», чтобы сохранить '+rows.length+' сайт(ов).');}catch(err){e.preventDefault();toast(err.message)}});
+$('domain-form').onsubmit=e=>{e.preventDefault();try{void addSiteList($('domain').value).catch(err=>toast(err.message))}catch(err){toast(err.message)}};
+
 const appPages=new Map(), appRows=new Map();
 let appQuery='',appTotal=0,appGeneration=0,catalogAbort=null,iconsAbort=null,iconTimer=0,appFrame=0;
 const appKey=p=>p.toLowerCase();
@@ -312,13 +316,13 @@ async function loadAppPage(offset,q=appQuery){
    if(q!==appQuery){appPages.clear();appQuery=q}
    const oldIcons=new Map((oldPage?.rows||[]).filter(a=>a?.path&&a.icon).map(a=>[a.path,a.icon]));
    const rows=batch.map(a=>a?.path&&!a.icon&&oldIcons.has(a.path)?{...a,icon:oldIcons.get(a.path)}:a);
-   appPages.set(offset,{rows,needIcons:rows.length>0,nextIconAt:performance.now()+680,attempts:0});
+   appPages.set(offset,{rows,needIcons:rows.length>0,nextIconAt:performance.now()+35,attempts:0});
    appTotal=Math.max(batch.length,Number(result.total)||0);
    for(const at of appPages.keys())if(at&&at>=appTotal)appPages.delete(at);
    updateAppsFromPages();
   }
   appsFetched=!result.loading;
-  if(result.loading){clearTimeout(appTimer);appTimer=setTimeout(()=>{if(appView()&&q===searchTerm())loadAppPage(offset,q)},1100)}
+  if(result.loading){clearTimeout(appTimer);appTimer=setTimeout(()=>{if(appView()&&q===searchTerm())loadAppPage(offset,q)},150)}
  }catch(e){
   if(generation===appGeneration&&!ctl.signal.aborted){appsFetched=false;appError=safeError(e,'Не удалось получить список приложений.')}
  }finally{
@@ -332,7 +336,7 @@ function queuePageIcons(){
  for(const row of appRows.values()){
   if(!row.inView)continue;
   const p=appPages.get(row.pageOffset);
-  if(p?.needIcons&&p.attempts<5&&p.nextIconAt<due){due=p.nextIconAt;selected=row.pageOffset}
+  if(p?.needIcons&&p.attempts<32&&p.nextIconAt<due){due=p.nextIconAt;selected=row.pageOffset}
  }
  if(selected!==undefined)iconTimer=setTimeout(()=>loadPageIcons(selected),Math.max(0,due-performance.now()));
 }
@@ -352,7 +356,7 @@ async function loadPageIcons(offset){
   if(changed)updateAppsFromPages();
  }catch(e){if(!ctl.signal.aborted)p.needIcons=false}
  finally{
-  p.nextIconAt=performance.now()+680;
+  p.nextIconAt=performance.now()+220;
   if(iconsAbort===ctl){iconsAbort=null;queuePageIcons()}
  }
 }
@@ -598,17 +602,24 @@ refresh();
 
 
 // Flaryo desktop chrome. Every connection, region and rule action goes through the native API.
-const availableTheme=v=>['light','dark','system'].includes(v)?v:'system';
+const availableTheme=v=>['light','dark','system','graphite','fog','midnight','terminal'].includes(v)?v:'system';
 const systemTheme=matchMedia('(prefers-color-scheme: dark)');
 let requestedTheme='system',reduceLocal=false,appearancePending=false,browserPending=false,startupPending=false,settingsFetched=false,prefsFetchID=0;
 let welcomeOpenOnce=false,introStep=0,introChoice='apps',introBusy=false;
+const themeNames={system:'Системная',dark:'Тёмная',light:'Светлая',graphite:'Графитовая',fog:'Мягкая светлая',midnight:'Полуночная',terminal:'Терминальная'};
+let previewAppearance=null,nativeThemeNext=null,nativeThemeWorking=false;
+function paintTheme(v){document.documentElement.dataset.theme=v==='system'?(systemTheme.matches?'dark':'light'):v}
+function queueNativeTheme(v){nativeThemeNext=v;if(nativeThemeWorking||window.__emberlaneShapeEvents!==true)return;nativeThemeWorking=true;void(async()=>{try{while(nativeThemeNext!==null){const next=nativeThemeNext;nativeThemeNext=null;await act('themePreview',{theme:next}).catch(()=>{})}}finally{nativeThemeWorking=false}})()}
 function applyAppearance(theme,motion){
  requestedTheme=availableTheme(theme);reduceLocal=motion===true;
- document.documentElement.dataset.theme=requestedTheme==='system'?(systemTheme.matches?'dark':'light'):requestedTheme;
+ paintTheme(previewAppearance||requestedTheme);
  document.documentElement.toggleAttribute('data-reduced',reduceLocal);
  all('[data-theme-choice]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.themeChoice===requestedTheme)));
+ text('current-theme',themeNames[requestedTheme]);$('open-themes')?.querySelector('.theme-current-swatch')?.setAttribute('data-swatch',requestedTheme);
  $('reduced').setAttribute('aria-checked',String(reduceLocal));
 }
+function previewChosenTheme(v){if(!$('theme-dialog').open)return;previewAppearance=availableTheme(v);paintTheme(previewAppearance);all('[data-theme-choice]').forEach(b=>b.classList.toggle('previewed',b.dataset.themeChoice===previewAppearance));queueNativeTheme(previewAppearance)}
+function restoreThemePreview(){previewAppearance=null;paintTheme(requestedTheme);all('[data-theme-choice]').forEach(b=>b.classList.remove('previewed'));queueNativeTheme(requestedTheme)}
 systemTheme.addEventListener('change',()=>applyAppearance(requestedTheme,reduceLocal));
 applyAppearance('system',false);
 let atlasKey='',atlasFrame=0,atlasBuilt=false;
@@ -884,10 +895,15 @@ async function changeAppearance(theme,motion){
  if(!data||appearancePending)return;appearancePending=true;
  const was=availableTheme(data.config.theme),oldMotion=data.config.reduceMotion===true;applyAppearance(theme,motion);
  try{await act('appearance',{theme,reduceMotion:motion});await refresh()}
- catch(e){applyAppearance(was,oldMotion);toast(safeError(e,'Не удалось сохранить оформление.'))}
- finally{appearancePending=false;if(data)applyAppearance(data.config.theme,data.config.reduceMotion)}
+ catch(e){restoreThemePreview();applyAppearance(was,oldMotion);queueNativeTheme(was);toast(safeError(e,'Не удалось сохранить оформление.'))}
+ finally{appearancePending=false;if(data){applyAppearance(data.config.theme,data.config.reduceMotion);queueNativeTheme(requestedTheme)}}
 }
-all('[data-theme-choice]').forEach(b=>b.onclick=()=>changeAppearance(b.dataset.themeChoice,reduceLocal));
+$('open-themes').onclick=()=>dialogOpen('theme-dialog');
+$('theme-dialog').addEventListener('close',()=>restoreThemePreview());
+all('[data-theme-choice]').forEach(b=>{
+ b.addEventListener('pointerenter',()=>previewChosenTheme(b.dataset.themeChoice));b.addEventListener('pointerleave',()=>restoreThemePreview());b.addEventListener('focus',()=>previewChosenTheme(b.dataset.themeChoice));b.addEventListener('blur',()=>restoreThemePreview());
+ b.onclick=async()=>{const chosen=b.dataset.themeChoice;previewAppearance=null;requestedTheme=chosen;$('theme-dialog').close();await changeAppearance(chosen,reduceLocal)}
+});
 $('reduced').onclick=()=>changeAppearance(requestedTheme,!reduceLocal);
 $('browser-button').onclick=async()=>{if(browserPending||!data)return;browserPending=true;$('browser-button').disabled=true;
  try{await act('browserButton',{enabled:data.config.browserButton===false});await refresh()}catch(e){toast(safeError(e,'Не удалось изменить настройку кнопки.'))}

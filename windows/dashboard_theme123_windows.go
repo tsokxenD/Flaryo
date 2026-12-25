@@ -27,17 +27,15 @@ func dashSystemLight() bool {
 }
 func refreshDashboardPalette() {
 	v := dashThemeChoice.Load()
-	dashBright.Store(v == 2 || v == 0 && dashSystemLight())
+	dashBright.Store(v == 2 || v == 4 || v == 0 && dashSystemLight())
 }
-func (d *dashboardWindow) setTheme(theme string) {
-	var v int32
-	if theme == "dark" {
-		v = 1
-	} else if theme == "light" {
-		v = 2
-	}
+func setDashboardPalette(theme string) {
+	v := map[string]int32{"dark": 1, "light": 2, "graphite": 3, "fog": 4, "midnight": 5, "terminal": 6}[theme]
 	dashThemeChoice.Store(v)
 	refreshDashboardPalette()
+}
+func (d *nativeDashboard) setTheme(theme string) {
+	setDashboardPalette(theme)
 	d.mu.Lock()
 	view := d.view
 	d.mu.Unlock()
@@ -51,4 +49,36 @@ func (d *dashboardWindow) setTheme(theme string) {
 			}
 		})
 	}
+}
+
+// Custom colors are only used for the newly added themes. Original dark/light
+// take the original DWM and tray palette code paths unchanged.
+func chosenPalette() (trayPalette, bool) {
+	rgb := func(v uint32) trayRGB { return trayRGB{byte(v >> 16), byte(v >> 8), byte(v)} }
+	var vals [6]uint32
+	switch dashThemeChoice.Load() {
+	case 3:
+		vals = [6]uint32{0x1a1c1e, 0xedeeec, 0xa3a6aa, 0x332b29, 0xeaa77e, 0x81878e}
+	case 4:
+		vals = [6]uint32{0xdeddd7, 0x30342f, 0x565c55, 0xded2c4, 0x9a593e, 0x747b70}
+	case 5:
+		vals = [6]uint32{0x182437, 0xedf4ff, 0xb0c3da, 0x223551, 0x8ab4ff, 0x879cb8}
+	case 6:
+		vals = [6]uint32{0x111a14, 0xd7f6df, 0x8fbd9c, 0x1b3021, 0x7deca0, 0x71997c}
+	default:
+		return trayPalette{}, false
+	}
+	return trayPalette{rgb(vals[0]), rgb(vals[1]), rgb(vals[2]), rgb(vals[3]), rgb(vals[4]), rgb(vals[5])}, true
+}
+func dashboardTrayPalette(systemLight bool) trayPalette {
+	if p, ok := chosenPalette(); ok {
+		return p
+	}
+	switch dashThemeChoice.Load() {
+	case 1:
+		return trayColors(false)
+	case 2:
+		return trayColors(true)
+	}
+	return trayColors(systemLight)
 }

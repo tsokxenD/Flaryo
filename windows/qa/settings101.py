@@ -40,7 +40,7 @@ with tempfile.TemporaryDirectory() as temp:
             assert len(set(ids))==len(ids)
             assert page.locator('.prefs-group-title').all_inner_texts()==['Оформление','Windows','Обновления']
             for theme in ('dark','light'):
-                page.locator('[data-theme-choice='+theme+']').click()
+                page.locator('#open-themes').click();page.locator('[data-theme-choice='+theme+']').click()
                 expect(page.locator('html')).to_have_attribute('data-theme',theme)
                 assert json.load(urlopen(url+'api/status'))['config']['theme']==theme
                 for w,h in [(1120,680),(810,510)]:

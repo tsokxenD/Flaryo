@@ -30,7 +30,7 @@ import (
 //go:embed web/*
 var assets embed.FS
 
-const version = "1.0.1a"
+const version = "1.0.2"
 
 type Settings struct {
 	SearchDirectOff  bool     `json:"searchDirectOff,omitempty"`
@@ -584,6 +584,8 @@ func (a *application) serve(w http.ResponseWriter, r *http.Request) {
 			} else {
 				e = a.setSiteScope(req.Host, *req.Enabled)
 			}
+		case "siteBatch":
+			e = a.applySetupRoutes(req.Hosts, nil, nil)
 		case "siteToggle":
 			_, e = a.toggleSite(req.Host)
 		case "discordDirectLaunch":
@@ -596,7 +598,7 @@ func (a *application) serve(w http.ResponseWriter, r *http.Request) {
 			if e == nil && app.Path != "" {
 				e = a.toggleApp(app.Path)
 			}
-		case "appearance", "welcomeDone", "setupWindow", "browserButton", "startup":
+		case "appearance", "themePreview", "welcomeDone", "setupWindow", "browserButton", "startup":
 			e = a.presentationAction(req)
 		case "region":
 			if !supported123Region(req.Region) {
@@ -794,6 +796,7 @@ func startup() error {
 		defer os.Remove(*readyFile)
 	}
 	if !*noBrowser {
+		initRouteCatalog(root)
 		if e = startTray(trayActions{Show: func() { a.window.open(a.dashboard(), root) }, Quit: a.quit, Toggle: func() {
 			if a.trayCanDisconnect() {
 				if e := a.disconnect(); e != nil {
@@ -866,6 +869,11 @@ func startup() error {
 
 }
 func main() {
+	configureMemory()
+	if runDashboardWorker() {
+		return
+	}
+	defer startIdleMemory()()
 	if e := startup(); e != nil {
 		alert(e.Error())
 		os.Exit(1)

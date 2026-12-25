@@ -452,11 +452,11 @@ func arRefreshRunning() {
 func arCatalogApps() ([]RouteApp, bool) {
 	arCatalog.Lock()
 	defer arCatalog.Unlock()
-	if !arCatalog.loading && (arCatalog.stamp.IsZero() || time.Since(arCatalog.stamp) >= 20*time.Second) {
+	if !arCatalog.loading && (arCatalog.stamp.IsZero() || time.Since(arCatalog.stamp) >= 45*time.Second) {
 		arCatalog.loading = true
 		go arRefreshInstalled()
 	}
-	if !arCatalog.activeLoading && (arCatalog.activeStamp.IsZero() || time.Since(arCatalog.activeStamp) >= 4*time.Second) {
+	if !arCatalog.activeLoading && (arCatalog.activeStamp.IsZero() || time.Since(arCatalog.activeStamp) >= 6*time.Second) {
 		arCatalog.activeLoading = true
 		go arRefreshRunning()
 	}
@@ -483,7 +483,7 @@ var arIcons struct {
 	pending map[string]bool
 	missed  map[string]time.Time
 }
-var arIconSlots = make(chan struct{}, 3)
+var arIconSlots = make(chan struct{}, 4)
 
 func arCachedIcon(path string) string {
 	arIcons.Lock()
@@ -501,21 +501,33 @@ func arCachedIcon(path string) string {
 		return v
 	}
 	if arLocalExe(path) {
-		v = arReadIcon(path)
+		f := arCacheFile(path)
+		v = arDiskGet(f)
+		if v == "" {
+			v = arReadIcon(path)
+			if v != "" {
+				arDiskPut(f, v)
+			}
+		}
 	}
 	if v == "" {
 		return ""
 	} // A stale path or Shell error is not permanent.
 	arIcons.Lock()
-	if arIcons.values == nil || len(arIcons.values) >= 512 {
+	if arIcons.values == nil {
 		arIcons.values = make(map[string]string)
+	} else if len(arIcons.values) >= 300 {
+		for k := range arIcons.values {
+			delete(arIcons.values, k)
+			break
+		}
 	}
 	arIcons.values[path] = v
 	arIcons.Unlock()
 	return v
 }
 
-var arIconQueue = make(chan string, 96)
+var arIconQueue = make(chan string, 256)
 var arIconStart sync.Once
 
 func iconSnapshot(path string) (string, bool) {
@@ -525,13 +537,13 @@ func iconSnapshot(path string) (string, bool) {
 		return v, false
 	}
 	if until := arIcons.missed[path]; time.Now().Before(until) {
-		return "", false
+		return fallbackAppIcon(appLabel(path)), false
 	}
 	if arIcons.pending[path] {
-		return "", true
+		return fallbackAppIcon(appLabel(path)), true
 	}
 	arIconStart.Do(func() {
-		for i := 0; i < 2; i++ {
+		for i := 0; i < 4; i++ {
 			go func() {
 				for next := range arIconQueue {
 					value := arCachedIcon(next)
@@ -558,7 +570,7 @@ func iconSnapshot(path string) (string, bool) {
 		arIcons.pending[path] = true
 	default: // Full; give the requested page back immediately and retry later if visible.
 	}
-	return "", true
+	return fallbackAppIcon(appLabel(path)), true
 }
 
 func listRouteApps(offset, limit int, saved []string, query string, wantIcons bool) RouteAppPage {
@@ -566,6 +578,16 @@ func listRouteApps(offset, limit int, saved []string, query string, wantIcons bo
 	p := appPagedQuery(base, saved, routeLocalAppData(), query, offset, limit)
 	p.Loading = loading
 	if !wantIcons {
+		// Respond with instantly available cached images or recognizable
+		// fallback initials. Do not wait on the Windows Shell.
+		arIcons.Lock()
+		for i := range p.Apps {
+			p.Apps[i].Icon = arIcons.values[p.Apps[i].Path]
+			if p.Apps[i].Icon == "" {
+				p.Apps[i].Icon = fallbackAppIcon(p.Apps[i].Name)
+			}
+		}
+		arIcons.Unlock()
 		return p
 	}
 	for i := range p.Apps {
@@ -602,8 +624,13 @@ func arReadIcon(path string) string {
 		return ""
 	}
 	var fi arFileInfo
-	s, _, _ := arShell.Call(uintptr(unsafe.Pointer(arU(path))), 0, uintptr(unsafe.Pointer(&fi)), unsafe.Sizeof(fi), 0x100) // large icon, SHGFI_ICON
-	if s == 0 || fi.Icon == 0 {
+	// Try the executable's own resource before invoking Shell COM/icon providers.
+	arExtractIcon.Call(uintptr(unsafe.Pointer(arU(path))), 0, uintptr(unsafe.Pointer(&fi.Icon)), 0, 1)
+	var shell uintptr = 1
+	if fi.Icon == 0 {
+		shell, _, _ = arShell.Call(uintptr(unsafe.Pointer(arU(path))), 0, uintptr(unsafe.Pointer(&fi)), unsafe.Sizeof(fi), 0x100)
+	} // shell metadata/native package icon fallback
+	if shell == 0 || fi.Icon == 0 {
 		if fi.Icon != 0 {
 			arUser.NewProc("DestroyIcon").Call(fi.Icon)
 			fi.Icon = 0

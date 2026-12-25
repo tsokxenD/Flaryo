@@ -21,7 +21,7 @@ func TestDashboardNativeMoveAndClose(t *testing.T) {
 		t.Skip("no interactive Windows desktop")
 	}
 	defer dashDestroy.Call(h)
-	d := &dashboardWindow{}
+	d := &nativeDashboard{}
 	var got []string
 	installDashboardHook(h, d, func(s string) { got = append(got, s) })
 	if _, ok := dashHooks.Load(h); !ok {

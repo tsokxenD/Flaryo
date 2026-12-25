@@ -16,3 +16,5 @@ func atomicSettingsReplace(a, b string) error      { return os.Rename(a, b) }
 func (*dashboardWindow) setTheme(string) {}
 
 func (*dashboardWindow) setSetupMode(bool, bool) {}
+
+func (*dashboardWindow) previewTheme(string) {}
