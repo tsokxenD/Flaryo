@@ -33,7 +33,6 @@ final class EmbeddedTor {
     private volatile int progress;
     private volatile String stage="off",errorCode="";
     private volatile int latencyMs=-1, latestMs=-1, regionRevision;
-    private final Samples samples=new Samples();
     private volatile String latencyState="idle",regionState="idle",liveRequest="";
     private volatile long measuredAt, measuredElapsed, sampleStarted;
     private final java.util.concurrent.atomic.AtomicBoolean sampleBusy=new java.util.concurrent.atomic.AtomicBoolean(false);
@@ -118,7 +117,7 @@ final class EmbeddedTor {
             });
         });
     }
-    private void clearSample(){samples.clear();latestMs=-1;latencyMs=-1;measuredAt=0;measuredElapsed=0;sampleStarted=0;actualRegion="";latencyState="idle";}
+    private void clearSample(){latestMs=-1;latencyMs=-1;measuredAt=0;measuredElapsed=0;sampleStarted=0;actualRegion="";latencyState="idle";}
     JSONObject info(){
         JSONObject o=new JSONObject();
         try{o.put("state",state).put("message",detail).put("port",readyPort())
@@ -128,7 +127,7 @@ final class EmbeddedTor {
             .put("stage",stage).put("errorCode",errorCode)
             .put("attemptMs",attemptStarted==0?0:Math.max(0,(attemptFinished>0?attemptFinished:SystemClock.elapsedRealtime())-attemptStarted))
             .put("bridgeMs",bridgeFinished==0?0:Math.max(0,bridgeFinished-attemptStarted)).put("latencyMs",latencyMs>=0?latencyMs:JSONObject.NULL)
-            .put("measuredAt",measuredAt>0?measuredAt:JSONObject.NULL).put("latencyState",latencyState).put("measuredElapsed",measuredElapsed).put("latestMs",latestMs).put("latencyKind","tor_https_median");}
+            .put("measuredAt",measuredAt>0?measuredAt:JSONObject.NULL).put("latencyState",latencyState).put("measuredElapsed",measuredElapsed).put("latestMs",latestMs).put("latencyKind","https-response-after-write");}
         catch(JSONException ignored){}
         return o;
     }
@@ -303,7 +302,7 @@ final class EmbeddedTor {
     }
 
     private void record(TorRouteTelemetry.Sample v){
-        long now=SystemClock.elapsedRealtime();latestMs=v.ms;latencyMs=samples.push(now,v.ms);
+        long now=SystemClock.elapsedRealtime();latestMs=v.ms;latencyMs=v.ms;
         actualRegion=v.country;measuredElapsed=now;measuredAt=System.currentTimeMillis();latencyState="measured";
     }
     void refreshLatency(){
@@ -320,7 +319,7 @@ final class EmbeddedTor {
                     ()->rev==generation&&target==regionRevision&&currentPort==readyPort());
                 main.post(()->{
                     if(rev!=generation||target!=regionRevision||currentPort!=readyPort())return;
-                    if(v==null){samples.clear();latencyMs=-1;latestMs=-1;measuredAt=0;measuredElapsed=0;actualRegion="";latencyState="unavailable";}
+                    if(v==null){latencyMs=-1;latestMs=-1;measuredAt=0;measuredElapsed=0;actualRegion="";latencyState="unavailable";}
                     else record(v);
                 });
             }finally{

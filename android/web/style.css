@@ -45,3 +45,51 @@ html[data-theme=dark]{--ember:#f78c50;--accent:#f78c50;--wash:#453126;--ring:#b0
 .hero[data-state=connecting][data-known=true]:after{content:"";display:block;position:absolute;inset:1%;border:0;border-radius:50%;background:radial-gradient(circle at 50% 4px,var(--ember) 0 2.3px,transparent 2.9px);animation:spin 2.1s linear infinite}
 /* Release notice: non-modal, in the normal scroll flow, never covers the power button. */
 .release-banner{width:100%;box-sizing:border-box;text-align:left;padding:12px 14px 8px;margin:5px 0 12px;background:var(--wash);border:1px solid var(--ring);border-radius:17px;flex:none}.release-banner[hidden],.release-open[hidden]{display:none}.release-lead{display:flex;align-items:center;gap:11px;overflow-wrap:anywhere}.release-lead b,.release-lead small{display:block}.release-lead b,.release-version{font-size:15px}.release-lead small,.release-date,.release-privacy{color:var(--sub);font-size:12px}.release-mark{display:grid;place-items:center;color:var(--accent);width:34px;height:34px;flex:0 0 34px;border-radius:10px;background:var(--card)}.release-actions{display:flex;align-items:center;gap:8px;margin-top:5px}.release-main,.release-later{min-height:46px;border-radius:12px;padding:0 14px;font-size:13px;font-weight:700}.release-main{background:var(--ember);color:#2d211b}.release-later{color:var(--fg)}.release-sheet{padding-bottom:10px}.release-meta{padding:13px 14px;background:var(--soft);border-radius:13px;overflow-wrap:anywhere}.release-info{color:var(--sub);font-size:13px;line-height:1.5;margin:4px 0 0}.release-open{margin-top:12px}.release-privacy{line-height:1.55;margin:13px 0 0}.release-sheet .s-row>svg{flex-shrink:0}
+
+/* Flaryo desktop dial. Keep the SVG in the same 280-unit coordinate system,
+   the 74% face, 27% power mark and Windows ready palette. Only the touch
+   footprint and real bootstrap progress are platform-specific. */
+.win-dial{position:relative;width:clamp(202px,60vw,260px);aspect-ratio:1;display:grid;place-items:center;margin-bottom:4px;--trace:#ffa877}
+.win-dial .graduation,.win-dial .dial-runner{position:absolute;width:100%;height:100%;inset:0;pointer-events:none}
+.win-dial .graduation{overflow:visible}
+.win-dial .dial-scale{stroke:#635349;stroke-width:1.4;stroke-dasharray:1 5}
+.win-dial .dial-major{stroke:#9c8879;stroke-width:1.4;stroke-linecap:round}
+.win-dial .dial-back,.win-dial .dial-trace{stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round}
+.win-dial .dial-back{stroke:#65564c}.win-dial .dial-trace{stroke:var(--trace);opacity:0}
+.win-dial .dial-left,.win-dial .dial-right{stroke:#ae8b72;stroke-width:1.25;stroke-linecap:round}
+.win-dial .dial-left circle,.win-dial .dial-right circle{fill:#211d1a}
+.win-dial .dial-seal{opacity:0;stroke:#9de6ad;stroke-width:.8;transform-origin:140px 140px}
+.win-dial .dial-runner{display:none}.win-dial .dial-runner svg{width:100%;height:100%;stroke:#ffe0c4;stroke-width:1.7;stroke-linecap:round}
+.win-dial .dial-runner circle{fill:#ffb58b;stroke:none}
+.win-dial .hero{width:74%;height:74%;margin:0;min-height:44px;background:#f78c50;border:1px solid #ffb589;border-radius:100%;color:#2d211b;gap:9px;filter:none;box-shadow:none;padding:0;line-height:1.48;letter-spacing:normal;isolation:isolate;transition:transform .22s cubic-bezier(.22,.77,.36,1.34),background .17s,box-shadow .18s}
+.win-dial .hero b{color:inherit;font:700 13px/1.48 Inter,Roboto,Arial,sans-serif;letter-spacing:normal}
+.win-dial .hero .powerglyph{display:block;width:27%;height:27%}.win-dial .hero .powerglyph svg{width:100%;height:100%}
+.win-dial .hero .realArc{width:94%;height:94%;inset:3%;stroke-width:.9}
+.win-dial .hero:before,.win-dial .hero[data-state=up]:before{content:"";position:absolute;inset:5px;border:1px solid #2f1e1a32;border-radius:50%;opacity:1;pointer-events:none}
+.win-dial .hero:after,.win-dial .hero[data-state=connecting][data-known=true]:after{content:none;display:none}
+.win-dial[data-tone=busy]{--trace:#ffe1c7}
+.win-dial[data-tone=busy] .hero{color:var(--fg);background:#302b27;border-color:#9d765a}
+.win-dial[data-tone=busy] .dial-trace{opacity:.45}
+.win-dial[data-tone=busy] .dial-left circle,.win-dial[data-tone=busy] .dial-right circle{fill:#ffb084}
+.win-dial[data-tone=busy] .dial-runner{display:block;animation:spin 2.3s linear infinite}
+.win-dial[data-tone=ready]{--trace:#aef0bc}
+.win-dial[data-tone=ready] .hero{color:#ceead4;border-color:#6d8b73;background:#2c342e}
+.win-dial[data-tone=ready] .hero:before{border-color:#aef0bc36}
+.win-dial[data-tone=ready] .dial-trace{opacity:1;animation:winTrace .38s ease-out backwards}
+.win-dial[data-tone=ready] .upper-right,.win-dial[data-tone=ready] .lower-left{animation-delay:.075s}
+.win-dial[data-tone=ready] .dial-left,.win-dial[data-tone=ready] .dial-right{stroke:#aeeabb}
+.win-dial[data-tone=ready] .dial-left circle,.win-dial[data-tone=ready] .dial-right circle{fill:#aeeabb}
+.win-dial[data-tone=ready] .dial-seal{animation:winSeal .58s .27s ease-out both}
+.win-dial[data-tone=error]{--trace:#ffa291}.win-dial[data-tone=error] .hero{background:#49322b;color:#ffe1d4;border-color:#b57d64}
+.win-dial[data-tone=error] .dial-left,.win-dial[data-tone=error] .dial-right{stroke:#ff9d89}
+.win-dial[data-tone=error] .lower-left,.win-dial[data-tone=error] .lower-right{opacity:.62;stroke-dasharray:33 100;stroke-dashoffset:-67}
+html[data-theme=light] .win-dial[data-tone=ready] .hero{color:#285338;border-color:#74987e;background:#ecf5ed}
+html[data-theme=light] .win-dial[data-tone=busy] .hero{color:#4c3627;background:#fff1e5;border-color:#ab7552}
+html[data-theme=light] .win-dial .dial-scale{stroke:#ad917d}
+.tapwave[data-tone=ready]{border-color:#aef0bc;box-shadow:0 0 0 5px #aef0bc12}
+@keyframes winTrace{from{opacity:0}}
+@keyframes winSeal{from{transform:scale(.85);opacity:.65}to{transform:scale(1);opacity:0}}
+html[data-reduced=true] .win-dial .dial-runner,html[data-reduced=true] .win-dial .dial-seal{display:none!important}
+html[data-reduced=true] .win-dial .dial-trace{animation:none}
+@media (prefers-reduced-motion:reduce){.win-dial .dial-runner,.win-dial .dial-seal{display:none!important}.win-dial .dial-trace{animation:none!important}}
+@media(max-height:550px){.win-dial{width:158px}}

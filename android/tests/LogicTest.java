@@ -26,8 +26,7 @@ public class LogicTest{
   yes(!Regions.confirmed("de","us",70));yes(!Regions.confirmed("de","de",0));yes(!Regions.confirmed("fr","fr",35));yes(Regions.fresh(600000,1)&&!Regions.fresh(600001,1)&&!Regions.fresh(1,2));
   yes(ProbeStage.progress("NOTICE BOOTSTRAP PROGRESS=15 TAG=handshake")==15);yes(ProbeStage.progress("PROGRESS=100")==100);yes(ProbeStage.progress("invalid line")==-1);
   yes(!ProbeStage.explain("R04").equals(ProbeStage.explain("R05")));yes(ProbeStage.BIND_LIMIT<10000&&ProbeStage.BIND_LIMIT<ProbeStage.OVERALL);
-  Samples m=new Samples();yes(m.push(1000,200)==200);yes(m.push(5000,800)==500);yes(m.push(10000,201)==201);yes(m.push(175000,1500)==1500);m.clear();yes(m.push(999,100)==100);
   VpnConsent c=new VpnConsent();int r=c.begin("1");c.cancel();int k=c.begin("2");yes(c.finish(r)==null);yes("2".equals(c.finish(k)));yes(!c.pending());
-  System.out.println("PASS app allow/deny and uninstalled race; session-isolated rolling median; cancelled/stale VPN consent");
+  System.out.println("PASS app allow/deny and uninstalled race; cancelled/stale VPN consent");
  }
 }

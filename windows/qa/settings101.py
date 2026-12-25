@@ -24,10 +24,21 @@ with tempfile.TemporaryDirectory() as temp:
             page = br.new_page(viewport={'width':1120,'height':680}); errors=[]; hits=[]
             page.on('pageerror',lambda e:errors.append(str(e)));page.on('request',lambda r:hits.append(r.url))
             page.goto(url);page.locator('#welcome-skip').click()
+            rail=page.locator('#rail'); toggle=page.locator('#rail-toggle')
+            page.mouse.move(900,150);expect(rail).to_have_attribute('data-expanded','false')
+            toggle.hover();expect(rail).to_have_attribute('data-expanded','true');expect(toggle).to_have_attribute('aria-pressed','false')
+            toggle.click()
+            for panel in ['routes','prefs','home','prefs']:
+                page.locator('#rail [data-page='+panel+']').click();page.mouse.move(900,150)
+                expect(rail).to_have_attribute('data-expanded','true');expect(toggle).to_have_attribute('aria-pressed','true')
+            toggle.click();expect(rail).to_have_attribute('data-expanded','false')
+            page.mouse.move(900,150);toggle.hover();expect(rail).to_have_attribute('data-expanded','true')
+            page.mouse.move(900,150);expect(rail).to_have_attribute('data-expanded','false')
             page.locator('#quick-prefs').click()
+            assert page.locator('[data-panel=prefs] .prefs-group-title,[data-panel=prefs] .pref-card,[data-panel=prefs] .prefs-more').evaluate_all('(els)=>els.every(e=>getComputedStyle(e).borderBottomWidth==="0px")')
             ids=page.locator('[data-panel=prefs] [id]').evaluate_all('(a)=>a.map(x=>x.id)')
             assert len(set(ids))==len(ids)
-            assert page.locator('.prefs-group-title').all_inner_texts()==['Подключение','Оформление','Windows','Обновления']
+            assert page.locator('.prefs-group-title').all_inner_texts()==['Оформление','Windows','Обновления']
             for theme in ('dark','light'):
                 page.locator('[data-theme-choice='+theme+']').click()
                 expect(page.locator('html')).to_have_attribute('data-theme',theme)
@@ -41,13 +52,14 @@ with tempfile.TemporaryDirectory() as temp:
                         assert abs(layout[0]['y']-layout[1]['y'])<2 and layout[1]['x']>layout[0]['x']+80,layout
                         if proof:page.screenshot(path=str(proof/('preferences-'+theme+'.png')))
                 page.set_viewport_size({'width':1120,'height':680})
-            page.get_by_text('Правила для сайтов',exact=True).click();expect(page.locator('#pref-auto-icons')).to_be_visible()
-            before=page.locator('#pref-auto-icons').get_attribute('aria-checked')
-            page.locator('#pref-auto-icons').click();expect(page.locator('#pref-auto-icons')).to_have_attribute('aria-checked','false' if before=='true' else 'true')
+            for label in ['Правила для сайтов','Значки сайтов','Регион выхода','Маршрутизация']:
+                assert page.locator('[data-panel=prefs]').get_by_text(label,exact=True).count()==0
+            before=page.locator('#reduced').get_attribute('aria-checked')
+            page.locator('#reduced').click();expect(page.locator('#reduced')).to_have_attribute('aria-checked','false' if before=='true' else 'true')
             page.get_by_text('Диагностика и инструкции',exact=True).click();page.locator('#pref-check').click();page.locator('#extension-setup').click()
             expect(page.locator('#extension-dialog')).to_be_visible();page.keyboard.press('Escape')
-            page.locator('#pref-region-open').click();expect(page.locator('#region-dialog')).to_be_visible();page.keyboard.press('Escape')
-            page.locator('#pref-routes-open').click();expect(page.locator('[data-panel=routes]')).to_be_visible()
+            page.locator('#rail [data-page=home]').click();page.locator('#choose-region:visible, #line-region:visible').first.click();expect(page.locator('#region-dialog')).to_be_visible();page.keyboard.press('Escape')
+            page.locator('#rail [data-page=routes]').click();expect(page.locator('[data-panel=routes]')).to_be_visible()
             assert not errors,errors;assert all(h.startswith(url) or h.startswith('data:') for h in hits),hits
             br.close()
         print('PASS: grouped preferences, responsive in light/dark, no horizontal overflow, live theme and setting persistence, diagnostics, Chrome instructions, regions and route buttons.')

@@ -476,3 +476,15 @@ html[data-setup-underlay] #shell,html[data-setup-underlay] #rail{animation:setup
 [data-panel="prefs"] #revisit-welcome{margin:6px 0 0}
 @container(max-width:650px){.prefs-grid{grid-template-columns:minmax(0,1fr);gap:18px}}
 @container(max-width:345px){.prefs-group .pref-card{flex-wrap:wrap}.prefs-group .pref-card:has(#theme-pick){display:grid;grid-template-columns:minmax(0,1fr)}}
+
+/* Preferences: use a typographic hierarchy rather than repeated table rules. */
+[data-panel="prefs"] .prefs-grid{gap:24px 36px}
+[data-panel="prefs"] .prefs-group-title{border:0;padding:0 0 7px;font-size:16px}
+[data-panel="prefs"] .pref-card,[data-panel="prefs"] .prefs-more,
+[data-panel="prefs"] .settings-block,[data-panel="prefs"] .tray-note,
+[data-panel="prefs"] .version-note{border:0}
+[data-panel="prefs"] .prefs-group .pref-card{padding:9px 0}
+[data-panel="prefs"] .prefs-group .pref-card + .pref-card{margin-top:2px}
+[data-panel="prefs"] .prefs-more{margin-top:4px}
+[data-panel="prefs"]>.prefs-more{margin-top:18px}
+@container(max-width:650px){[data-panel="prefs"] .prefs-grid{gap:22px}}

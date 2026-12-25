@@ -17,3 +17,7 @@ func pickRouteApp() (RouteApp, error) {
 func discordApplicationDirect(remote, local string, exempt []string) bool { return false }
 
 func checkSetupApps(paths []string) bool { return len(paths) == 0 }
+
+func launchDiscordDirect(string, []string) error {
+	return errors.New("Запуск Discord доступен только в Windows.")
+}

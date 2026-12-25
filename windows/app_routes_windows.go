@@ -113,14 +113,16 @@ func applicationDirect(remote, local string, exempt []string) bool {
 		if key := faceitProductKey(owner, discordHome); key != "" && key == faceitProductKey(p, discordHome) && arLocalExe(owner) {
 			return true
 		}
+		if root := steamRoot(owner); root != "" && steamRoot(p) == root && arLocalExe(owner) && arLocalExe(root+`\steam.exe`) {
+			return true
+		}
 		if owner == p {
 			return true
 		}
 		if family != "" && family == discordRouteFamily(p, discordHome) && arLocalExe(owner) {
 			// An automatic media alias is only valid beside a real main EXE from
 			// the same installation. An explicitly selected exact EXE still works.
-			if !strings.EqualFold(appLabel(owner), "discord_media") ||
-				arLocalExe(filepath.Join(filepath.Dir(owner), family+".exe")) {
+			if discordMediaPolicy(owner, discordHome, []string{p}, arLocalExe) {
 				return true
 			}
 		}
@@ -411,18 +413,14 @@ func arCatalogApps() ([]RouteApp, bool) {
 	}
 	out := make([]RouteApp, 0, len(arCatalog.apps)+len(arCatalog.active))
 	for k, a := range arCatalog.active {
-		if discordCrashHelper(a.Path, routeLocalAppData()) {
-			continue
-		}
+
 		if b, ok := arCatalog.apps[k]; ok && b.Name != "" {
 			a.Name = b.Name
 		}
 		out = append(out, a)
 	}
 	for k, a := range arCatalog.apps {
-		if discordCrashHelper(a.Path, routeLocalAppData()) {
-			continue
-		}
+
 		if _, ok := arCatalog.active[k]; !ok {
 			out = append(out, a)
 		}

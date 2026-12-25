@@ -23,7 +23,7 @@ func TestDiscordMediaPolicyAcceptsOnlySelectedChannel(t *testing.T) {
 			t.Fatal("known Discord process lost its chosen direct rule")
 		}
 	}
-	for _, p := range []string{home + `\DiscordPTB\app-1.0.20\DiscordPTB.exe`, home + `\Other\Discord.exe`, home + `\Discord\phoenix-2.1.0\crashpad_handler.exe`, home + `\Discord\phoenix-2.1.0\Update.exe`} {
+	for _, p := range []string{home + `\DiscordPTB\app-1.0.20\DiscordPTB.exe`, home + `\Other\Discord.exe`, home + `\Discord\phoenix-2.1.0\Update.exe`} {
 		if discordMediaPolicy(p, home, []string{selected}, func(string) bool { return true }) {
 			t.Fatal("unrelated app inherited media rule")
 		}
@@ -40,7 +40,7 @@ func TestDiscordDirectMediaPortsStayRestricted(t *testing.T) {
 	r.resolveApp = func(string, string, []string) bool { return true }
 	r.resolveDiscordMedia = func(_, _ string, apps []string) bool { return len(apps) == 1 && apps[0] == app }
 	r.dialDirect = func(ctx context.Context, dst string) (net.Conn, error) {
-		if dst != "example.com:5349" && dst != "example.com:3478" {
+		if dst != "example.com:5349" && dst != "example.com:3478" && dst != "example.com:50042" {
 			t.Errorf("unexpected media address: %s", dst)
 		}
 		a, b := net.Pipe()
@@ -97,6 +97,8 @@ func TestDiscordDirectMediaPortsStayRestricted(t *testing.T) {
 	}
 	media2, _ := status("example.com:3478", "200")
 	media2.Close()
+	high, _ := status("example.com:50042", "200")
+	high.Close()
 	bad, _ := status("127.0.0.1:5349", "403")
 	bad.Close()
 	bad, _ = status("example.com:2222", "403")
@@ -105,7 +107,7 @@ func TestDiscordDirectMediaPortsStayRestricted(t *testing.T) {
 	if _, e := rr.ReadByte(); e != io.EOF {
 		t.Fatalf("media connection not closed after removing app rule: %v", e)
 	}
-	if r.routeSummary().DiscordMedia != 2 {
+	if r.routeSummary().DiscordMedia != 3 {
 		t.Fatal("aggregate media traffic not counted")
 	}
 }

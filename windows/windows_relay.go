@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -207,7 +208,8 @@ func (r *relay) windowsProxy() http.Handler {
 		p := q.URL.Port()
 		// RFC 8656 TURN TCP ports are admitted only for an explicitly
 		// exempt local Discord process; the default proxy policy stays 443.
-		media := connect && (p == "3478" || p == "5349")
+		mediaPort, _ := strconv.Atoi(p)
+		media := connect && (p == "80" || p == "3478" || p == "5349" || (mediaPort >= 50000 && mediaPort <= 65535))
 		if e != nil || strings.Contains(q.URL.Host, "%") ||
 			(connect && p != "443" && !media) || (!connect && p != "" && p != "80") {
 			http.Error(w, "Public address on standard web port required.", 403)

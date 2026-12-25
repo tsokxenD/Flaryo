@@ -7,7 +7,7 @@ a=ap.parse_args();a.out.mkdir(parents=True,exist_ok=True);D=Path(__file__).paren
 base={'cap':'fixture','path':r'C:\Users\User\AppData\Local\Programs\Flaryo','desktop':True,'start':True,'startup':False,'preview':False,'upgrade':False}
 def generate(**flags):
  def asset(n):return base64.b64encode((D/n).read_bytes()).decode()
- return (D/'view.html').read_text().replace('__NONCE__','testnonce').replace('__FONT__',asset('inter.woff2')).replace('__MARK__',asset('mark.svg')).replace('__VERSION__','1.0.0').replace('__BOOT__',json.dumps({**base,**flags}))
+ return (D/'view.html').read_text().replace('__NONCE__','testnonce').replace('__FONT__',asset('inter.woff2')).replace('__MARK__',asset('mark.svg')).replace('__VERSION__','1.0.1').replace('__BOOT__',json.dumps({**base,**flags}))
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=a.chromium)
  for scale in [1,1.5,2]:

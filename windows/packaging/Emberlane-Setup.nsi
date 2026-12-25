@@ -1,6 +1,6 @@
 Unicode true
 !ifndef APP_VERSION
-!define APP_VERSION "1.0.0"
+!define APP_VERSION "1.0.1"
 !endif
 RequestExecutionLevel user
 SetCompressor /SOLID zlib

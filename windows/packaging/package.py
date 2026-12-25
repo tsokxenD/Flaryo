@@ -54,7 +54,7 @@ assert not list(verify.rglob('flaryo-rail.bmp'))
 for f in files:
     d=verify/'$PLUGINSDIR'/'files'/f.relative_to(P)
     assert d.is_file() and sha(d)==sha(f),str(d)
-zname=REL/'Flaryo-1.0.0-Windows-Setup.zip'
+zname=REL/'Flaryo-1.0.1-Windows-Setup.zip'
 with zipfile.ZipFile(zname,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as z:
     z.write(out,out.name)
     z.writestr('Установка.txt',(S/'Установка.txt').read_text().encode('utf-8-sig'))

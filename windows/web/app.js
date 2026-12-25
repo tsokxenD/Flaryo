@@ -66,7 +66,7 @@ function markScrolling(){document.documentElement.setAttribute('data-main-scroll
 contentScroll.addEventListener('scroll',markScrolling,{passive:true});
 contentScroll.addEventListener('pointermove',e=>{if(e.clientX>contentScroll.getBoundingClientRect().right-14)markScrolling()},{passive:true});
 let railPinned=false,railHover=false,railFocus=false,railSuppress=false;
-function rail(){const expanded=railPinned||!railSuppress&&(railHover||railFocus);$('rail').dataset.expanded=String(expanded);$('rail-toggle').setAttribute('aria-expanded',String(expanded));$('rail-toggle').setAttribute('aria-label',expanded?'Свернуть меню':'Развернуть меню')}
+function rail(){const expanded=railPinned||!railSuppress&&(railHover||railFocus);$('rail').dataset.expanded=String(expanded);$('rail-toggle').setAttribute('aria-expanded',String(expanded));$('rail-toggle').setAttribute('aria-pressed',String(railPinned));$('rail-toggle').setAttribute('aria-label',railPinned?'Открепить и свернуть меню':'Закрепить меню открытым')}
 $('rail').onpointerenter=e=>{if(e.pointerType==='mouse'){railHover=true;railSuppress=false;rail()}};
 $('rail').onpointerleave=()=>{railHover=false;railSuppress=false;rail()};
 document.addEventListener('keydown',e=>{if((e.key==='Tab'||e.key.startsWith('Arrow'))&&$('rail').contains(document.activeElement)){railFocus=true;railSuppress=false;rail()}},true);
@@ -74,9 +74,9 @@ $('rail').addEventListener('focusin',e=>{railFocus=e.target.matches(':focus-visi
 $('rail').addEventListener('focusout',e=>{if(!$('rail').contains(e.relatedTarget)){railFocus=false;rail()}});
 $('rail-toggle').onpointerenter=e=>{if(e.pointerType==='mouse'&&railSuppress){railSuppress=false;railHover=true;rail();}};
 $('rail-toggle').onclick=()=>{if(railPinned){railPinned=false;railSuppress=true}else{railPinned=true;railSuppress=false}rail()};
-function navigate(p,focus=true){if(!['home','routes','prefs'].includes(p))return;const changed=page!==p,compactProfiles=changed&&(false)&&innerWidth<=490;page=p;if(!appView())pauseApps();hydrate(document.querySelector('[data-panel='+p+']'));all('[data-panel]').forEach(el=>el.hidden=el.dataset.panel!==p);
+function navigate(p,focus=true){if(!['home','routes','prefs'].includes(p))return;const changed=page!==p;page=p;if(!appView())pauseApps();hydrate(document.querySelector('[data-panel='+p+']'));all('[data-panel]').forEach(el=>el.hidden=el.dataset.panel!==p);
  all('[data-page]').forEach(el=>{if(el.dataset.page===p)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')});
- railPinned=false;railSuppress=compactProfiles;if(compactProfiles)railHover=false;railFocus=false;rail();contentScroll.scrollTop=0;window.scrollTo(0,0);if(focus)$(p+'-title').focus({preventScroll:true});if(data)render();if(appView()&&(changed||!appsFetched))queueAppLoad(24,changed)}
+ railFocus=false;rail();contentScroll.scrollTop=0;window.scrollTo(0,0);if(focus)$(p+'-title').focus({preventScroll:true});if(data)render();if(appView()&&(changed||!appsFetched))queueAppLoad(24,changed)}
 all('[data-page]').forEach(el=>el.onclick=()=>navigate(el.dataset.page));$('go-routes').onclick=()=>navigate('routes');$('bridge-shortcut').onclick=()=>{navigate('prefs');$('bridge').focus()};
 function setTab(which,focus=false){const changed=tab!==which;tab=which;syncSiteIconVisibility();if(!appView())pauseApps();for(const x of ['sites','apps']){let on=x===which;$(x+'-tab').setAttribute('aria-selected',String(on));$(x+'-tab').tabIndex=on?0:-1;$(x+'-view').hidden=!on}if(focus)$(which+'-tab').focus();if(which==='apps'){listApps();if(changed||!appsFetched)queueAppLoad(24,changed)}else listSites()}
 for(const x of ['sites','apps']){$(x+'-tab').onclick=()=>setTab(x);$(x+'-tab').onkeydown=e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();setTab(e.key==='Home'?'apps':e.key==='End'?'sites':x==='sites'?'apps':'sites',true)}}}
@@ -84,7 +84,7 @@ function dialogOpen(id,el){const d=$(id);if(d.open)return;hydrate(d);d.showModal
 all('dialog .closing').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 all('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target!==d||false)return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()}));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')){railPinned=false;railSuppress=true;rail()}});
-const helpText=['Включите Flaryo и откройте обычную вкладку Chrome. Кнопка появится в правом нижнем углу окна.','Нажмите «+», чтобы сайт открывался напрямую, или «−», чтобы снова открыть его через прокси.','В полноэкранном режиме и на служебных страницах кнопка скрыта.'];
+const helpText=['Включите Flaryo и откройте обычную вкладку браузера. Кнопка появится в правом нижнем углу окна.','Нажмите «+», чтобы сайт открывался напрямую, или «−», чтобы снова открыть его через прокси.','В полноэкранном режиме и на служебных страницах кнопка скрыта.'];
 $('extension-help').onclick=$('extension-setup').onclick=()=>{if(!$('extension-steps').childElementCount)$('extension-steps').replaceChildren(...helpText.map(s=>make('li','',s)));dialogOpen('extension-dialog')};
 const regionButtons=[];
 function initRegions(){if(regionButtons.length)return;const frag=document.createDocumentFragment();for(const [code,name] of regions){let b=make('button','region-item');b.type='button';b.dataset.region=code;b.innerHTML=flag(code)+icon('tick');b.lastElementChild.classList.add('region-check');const label=make('span','region-name',name);label.append(make('small','region-latency','Нет замера'));b.insertBefore(label,b.lastElementChild);b.onclick=async()=>{
@@ -210,7 +210,10 @@ function createAppRow(){
  const rec={el,button,title,nm,runtime,path,placeholder,img,iconRaw:'',shownIcon:'',inView:false};
  el.appRecord=rec;img.onload=()=>{img.hidden=false;placeholder.hidden=true};img.onerror=()=>{img.hidden=true;placeholder.hidden=false};
  button.setAttribute('role','switch');button.onclick=()=>{if(rec.pathValue)toggleApp(rec.pathValue,!rec.direct)};
- label.append(nm,runtime);title.append(label,path);actions.append(button);el.append(mark,title,actions);
+ const launch=make('button','text-action discord-direct-start');launch.type='button';launch.textContent='Открыть без прокси';launch.hidden=true;
+ launch.title='Для демонстраций: сначала выйди из Discord через трей. Прямой режим действует до перезапуска Discord.';
+ launch.onclick=async()=>{if(launch.disabled)return;launch.disabled=true;try{await act('discordDirectLaunch',{path:rec.pathValue});toast('Discord запущен напрямую до его следующего выхода.')}catch(e){toast(e.message)}finally{launch.disabled=false}};
+ rec.launch=launch;label.append(nm,runtime);title.append(label,path);actions.append(launch,button);el.append(mark,title,actions);
  return rec;
 }
 function hydrateAppIcon(rec){
@@ -220,8 +223,8 @@ function hydrateAppIcon(rec){
  // A background metadata refresh omits icons. Keep already displayed icons.
 }
 function updateAppRow(rec,a,isDirect,disabled){
- const states=a.running===true?'Открыто':a.running===false?'Не открыто':'Не проверено';
- rec.pathValue=a.path;rec.pageOffset=a.pageOffset;rec.direct=isDirect;rec.iconRaw=a.icon||rec.iconRaw;
+ const states=a.family?(a.running?'Группа · открыто':'Группа приложений'):(a.running===true?'Открыто':a.running===false?'Не открыто':'Не проверено');
+ rec.launch.hidden=!(isDirect&&typeof a.family==='string'&&/^Discord(?:$| )/.test(a.family));rec.pathValue=a.path;rec.pageOffset=a.pageOffset;rec.direct=isDirect;rec.iconRaw=a.icon||rec.iconRaw;
  rec.nm.textContent===a.name||(rec.nm.textContent=a.name);
  rec.path.textContent===a.path||(rec.path.textContent=a.path);
  rec.title.title===a.path||(rec.title.title=a.path);
@@ -282,7 +285,7 @@ function updateAppsFromPages(){
    if(typeof a?.path!=='string'||!a.path||typeof a.name!=='string')continue;
    const key=appKey(a.path);if(byPath.has(key))continue;
    const aliases=Array.isArray(a.aliases)?a.aliases.filter(x=>typeof x==='string'):[];
-   byPath.set(key,{...a,pageOffset:offset,keys:[key,...aliases.map(appKey)],search:(a.name+' '+a.path).toLocaleLowerCase()});
+   byPath.set(key,{...a,pageOffset:offset,keys:[key,...aliases.map(appKey)],search:(a.name+' '+a.path+' '+aliases.join(' ')).toLocaleLowerCase()});
   }
  }
  apps=[...byPath.values()];appRev++;listApps();
@@ -875,11 +878,8 @@ $('welcome').addEventListener('cancel',e=>{e.preventDefault();void finishWelcome
 all('[data-intro]').forEach(b=>b.onclick=()=>{introChoice=b.dataset.intro;drawIntro()});
 all('[data-setup-theme]').forEach(b=>b.onclick=()=>{if(!introBusy&&!appearancePending){setupDraft.theme=b.dataset.setupTheme;applyAppearance(setupDraft.theme,setupDraft.motion);syncSetupTheme()}});
 $('revisit-welcome').onclick=()=>showWelcome(true);
-$('pref-region-open').onclick=showRegion;$('pref-routes-open').onclick=()=>navigate('routes');
+
 $('pref-check').onclick=async()=>{if($('pref-check').disabled)return;$('pref-check').disabled=true;await refresh();if(page==='prefs'&&data)pullPreferences();toast(data?'Статус обновлён.':'Нет связи с фоновым процессом.');$('pref-check').disabled=false};
-$('pref-auto-icons').onclick=async()=>{if(iconsSaving||!data||typeof data.config?.autoSiteIcons!=='boolean')return;iconsSaving=true;$('pref-auto-icons').disabled=true;
- try{await act('siteIconAuto',{enabled:!data.config.autoSiteIcons});await refresh()}catch(e){toast(safeError(e,'Не удалось сохранить настройку значков.'))}
- finally{iconsSaving=false;$('pref-auto-icons').disabled=!data||typeof data.config?.autoSiteIcons!=='boolean';}};
 async function changeAppearance(theme,motion){
  if(!data||appearancePending)return;appearancePending=true;
  const was=availableTheme(data.config.theme),oldMotion=data.config.reduceMotion===true;applyAppearance(theme,motion);
@@ -916,7 +916,7 @@ function syncHybrid(){
  const caption=stoppingConnection?'Отключаем':active?'Отключить':transition?'Отменить':data.tor?.state==='failed'?'Повторить':'Подключить';
  $('line-action').querySelector('b').textContent=caption;$('line-action').disabled=powerBusy||!known;
  $('connection-line').dataset.tone=$('session-chip').dataset.tone||'off';$('line-region').disabled=false;
- const region=data.config.region||'auto';text('pref-region-current',(regions.find(x=>x[0]===region)||regions[0])[1]);$('pref-auto-icons').setAttribute('aria-checked',String(data.config.autoSiteIcons===true));$('pref-auto-icons').disabled=iconsSaving||typeof data.config.autoSiteIcons!=='boolean';text('line-region-label',(regions.find(x=>x[0]===region)||regions[0])[1]);
+ const region=data.config.region||'auto';text('line-region-label',(regions.find(x=>x[0]===region)||regions[0])[1]);
  if($('line-flag').dataset.region!==region){$('line-flag').innerHTML=flag(region);$('line-flag').dataset.region=region}
  if(page==='home'&&data.tor?.region==='profile'&&active)text('state-note','Используется ранее выбранный профиль. После отключения следующее подключение будет встроенным.');
  syncMap();

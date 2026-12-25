@@ -55,8 +55,9 @@ public final class RegionProbeService extends Service {
    if(socks==0||core==null)throw new ProbeStage.Failed("N06");TorControlConnection c=core.getTorControlConnection();if(c==null)throw new ProbeStage.Failed("N05");
    phase(g,"countries",-1,"");for(String country:Regions.CHOICES){check(end,"N08");send(g,country,"measuring",-1,"","",-1);String cause="R01";boolean ok=false;
     try{c.setConf(Collections.singletonMap("ExitNodes","{"+country+"}"));long cut=Math.min(end,now()+ProbeStage.COUNTRY);
-     for(int attempt=0;attempt<3&&now()+1200<cut;attempt++){check(end,"N08");long t=now();
-      try{String ip=MoatWire.diagnosticAddress(socks,"region-"+g+"-"+country+"-"+attempt);int ms=(int)Math.max(1,now()-t);
+     for(int attempt=0;attempt<3&&now()+1200<cut;attempt++){check(end,"N08");
+      try{MoatWire.Reading sample=MoatWire.measured(socks,"region-"+g+"-"+country+"-"+attempt);
+       if(sample.ip.isEmpty())throw new ProbeStage.Failed("R06");String ip=sample.ip;int ms=sample.firstByteMs;
        String found=c.getInfo("ip-to-country/"+ip);if(found==null||!found.matches("[a-zA-Z]{2}"))cause="R06";else if(!Regions.confirmed(country,found,ms))cause="R05";
        else{ok=true;total++;send(g,country,"measured",ms,"","",-1);break;}
       }catch(Exception x){cause=codeFor(x);}if(closing)throw new ProbeStage.Failed("cancel");if(attempt<2)Thread.sleep(250);

@@ -15,6 +15,7 @@ type RouteApp struct {
 	Name    string   `json:"name"`
 	Icon    string   `json:"icon"`
 	Running bool     `json:"running"`
+	Family  string   `json:"family,omitempty"`
 	Aliases []string `json:"aliases,omitempty"`
 }
 type RouteAppPage struct {
@@ -90,7 +91,7 @@ func discordInstall(path, local string) (channel, dir, exe string) {
 		return "", "", ""
 	}
 	p := strings.Split(strings.ToLower(path[len(prefix):]), `\`)
-	if len(p) != 3 || discordVersionDirectory(p[1]) == "" {
+	if len(p) < 3 || discordVersionDirectory(p[1]) == "" || !discordRelativeExe(p[2:]) {
 		return "", "", ""
 	}
 	switch p[0] {
@@ -98,15 +99,15 @@ func discordInstall(path, local string) (channel, dir, exe string) {
 	default:
 		return "", "", ""
 	}
-	return p[0], p[1], p[2]
+	return p[0], p[1], p[len(p)-1]
 }
 
 func discordRouteFamily(path, local string) string {
-	channel, dir, exe := discordInstall(path, local)
+	channel, _, exe := discordInstall(path, local)
 	if channel == "" {
 		return ""
 	}
-	if exe == channel+".exe" || (exe == "discord_media.exe" && strings.HasPrefix(dir, "phoenix-")) {
+	if exe == channel+".exe" || discordHelperName(exe) {
 		return channel
 	}
 	return ""
@@ -149,6 +150,9 @@ func validDiscordVersion(s string) bool {
 }
 
 func routeAppKey(path, local string) string {
+	if root := steamRoot(path); root != "" {
+		return "steam:" + root
+	}
 	if key := faceitProductKey(path, local); key != "" {
 		return key
 	}
@@ -177,7 +181,7 @@ func routeAppVersion(p string) string {
 func routeAppPrefer(a, b RouteApp, family bool) bool {
 	if family {
 		// Prefer the actual app and its icon, never a separate media executable.
-		aMedia, bMedia := strings.EqualFold(appLabel(a.Path), "discord_media"), strings.EqualFold(appLabel(b.Path), "discord_media")
+		aMedia, bMedia := isProductHelper(a.Path), isProductHelper(b.Path)
 		if aMedia != bMedia {
 			return !aMedia
 		}
@@ -211,14 +215,18 @@ func appPagedWithHome(base []RouteApp, saved []string, local string, offset, lim
 func appPagedQuery(base []RouteApp, saved []string, local, query string, offset, limit int) RouteAppPage {
 	query = strings.ToLower(strings.TrimSpace(query))
 	set := make(map[string]RouteApp, len(base)+len(saved))
+	byKey := make(map[string][]string)
+	runningKey := map[string]bool{}
 	preferred := make(map[string]bool, len(saved))
 	for _, a := range base {
 		if !validRouteAppPath(a.Path) {
 			continue
 		}
 		k := routeAppKey(a.Path, local)
+		byKey[k] = append(byKey[k], a.Path)
+		runningKey[k] = runningKey[k] || a.Running
 		b, ok := set[k]
-		if !ok || routeAppPrefer(a, b, (strings.HasPrefix(k, "discord:") || strings.HasPrefix(k, "faceit:"))) {
+		if !ok || routeAppPrefer(a, b, (strings.HasPrefix(k, "discord:") || strings.HasPrefix(k, "faceit:") || strings.HasPrefix(k, "steam:"))) {
 			set[k] = a
 		}
 	}
@@ -237,7 +245,13 @@ func appPagedQuery(base []RouteApp, saved []string, local, query string, offset,
 		set[k] = a
 	}
 	list := make([]RouteApp, 0, len(set))
-	for _, a := range set {
+	for k, a := range set {
+		if family := productLabel(k); family != "" {
+			a.Family = family
+			a.Name = family
+			a.Aliases = distinctPaths(a.Path, append(a.Aliases, byKey[k]...))
+			a.Running = runningKey[k]
+		}
 		if query != "" && !strings.Contains(strings.ToLower(a.Name+" "+a.Path), query) {
 			aliasMatch := false
 			for _, alias := range a.Aliases {
@@ -370,7 +384,7 @@ func discordMediaPolicy(owner, home string, saved []string, regularExe func(stri
 		return false
 	}
 	channel, dir, exe := discordInstall(owner, home)
-	if exe == "discord_media.exe" && !regularExe(home+`\`+channel+`\`+dir+`\`+channel+".exe") {
+	if exe != channel+".exe" && !regularExe(home+`\`+channel+`\`+dir+`\`+channel+".exe") {
 		return false
 	}
 	for _, p := range saved {

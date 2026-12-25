@@ -30,7 +30,7 @@ import (
 //go:embed web/*
 var assets embed.FS
 
-const version = "1.0.0"
+const version = "1.0.1"
 
 type Settings struct {
 	SearchDirectOff  bool     `json:"searchDirectOff,omitempty"`
@@ -105,6 +105,7 @@ func validConfig(c Settings) (Settings, error) {
 			return c, errors.New("Некорректный путь приложения.")
 		}
 	}
+	c.DirectApps = mergeProductRules(c.DirectApps, routeLocalAppData())
 	if c.Bridge != "" {
 		lines, e := bridgeLines(c.Bridge)
 		if e != nil {
@@ -191,7 +192,17 @@ func (a *application) edit(f func(*Settings) error) error {
 	if e != nil {
 		return e
 	}
+	if a.ownership != nil {
+		if e = a.ownership.setSites(c.directSites()); e != nil {
+			return e
+		}
+	}
 	if e = saveSettings(a.data, c); e != nil {
+		if a.ownership != nil {
+			if re := a.ownership.setSites(a.cfg.directSites()); re != nil {
+				return re
+			}
+		}
 		return errors.New("Не удалось сохранить правила.")
 	}
 	a.cfg = c
@@ -567,6 +578,8 @@ func (a *application) serve(w http.ResponseWriter, r *http.Request) {
 			}
 		case "siteToggle":
 			_, e = a.toggleSite(req.Host)
+		case "discordDirectLaunch":
+			e = launchDiscordDirect(req.Path, a.config().DirectApps)
 		case "appToggle":
 			e = a.toggleApp(req.Path)
 		case "appBrowse":
@@ -724,6 +737,9 @@ func startup() error {
 	var once sync.Once
 	router := newRelay()
 	router.setExclusions(cfg.directSites(), cfg.DirectApps)
+	if e = owner.setSites(cfg.directSites()); e != nil {
+		return e
+	}
 	a := &application{data: root, cfg: cfg, origin: "http://" + dash.Addr().String(), prefix: "/" + token + "/", proxyAddr: proxy.Addr().String(), router: router, tor: newTor(session, findEngine(filepath.Dir(exe)), router, root), ownership: owner, wakeProxy: make(chan struct{}, 1), metrics: newRouteMetrics(), profiles: newProfileBook(root), quit: func() { once.Do(func() { close(quit) }) }}
 	var iconFetch siteIconFetch = fetchSiteIcon
 	if *noBrowser && os.Getenv("EMBERLANE_QA_OFFLINE_ICONS") == "1" {

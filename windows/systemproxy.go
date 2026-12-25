@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -18,20 +17,23 @@ type systemProxyConfig struct {
 	AutoURL string
 }
 type systemProxyJournal struct {
-	Version int
-	Owner   systemProxyConfig
-	Prior   systemProxyConfig
+	Version  int
+	Owner    systemProxyConfig
+	Prior    systemProxyConfig
+	Previous *systemProxyConfig `json:",omitempty"`
 }
 
 type proxyOwnership struct {
-	mu            sync.Mutex
-	dir           string
-	owned         bool
-	enabled       bool
-	message       string
-	activeAddr    string
-	readOverride  func() (systemProxyConfig, error)
-	writeOverride func(systemProxyConfig) error
+	mu             sync.Mutex
+	dir            string
+	owned          bool
+	enabled        bool
+	message        string
+	activeAddr     string
+	bypass         string
+	installedOwner systemProxyConfig
+	readOverride   func() (systemProxyConfig, error)
+	writeOverride  func(systemProxyConfig) error
 }
 
 func (p *proxyOwnership) read() (systemProxyConfig, error) {
@@ -75,14 +77,10 @@ func (p *proxyOwnership) activate(addr string) error {
 	if prior.Server == addr && prior.Flags&2 != 0 {
 		return errors.New("Этот адрес уже назначен Windows.")
 	}
-	owner := systemProxyConfig{Flags: 2, Server: addr, Bypass: "<local>;localhost;127.0.0.1;[::1]"}
-	j := systemProxyJournal{1, owner, prior}
-	b, e := json.Marshal(j)
-	if e != nil {
+	owner := systemProxyConfig{Flags: 2, Server: addr, Bypass: p.effectiveBypass()}
+	j := systemProxyJournal{Version: 1, Owner: owner, Prior: prior}
+	if e = p.storeJournal(j); e != nil {
 		return e
-	}
-	if e = os.WriteFile(p.journalPath(), b, 0600); e != nil {
-		return fmt.Errorf("Не удалось сохранить прежние настройки Windows.")
 	}
 	if e = p.write(owner); e != nil {
 		r := p.restoreLocked()
@@ -102,6 +100,7 @@ func (p *proxyOwnership) activate(addr string) error {
 	p.owned = true
 	p.enabled = true
 	p.activeAddr = addr
+	p.installedOwner = owner
 	p.message = ""
 	return nil
 }
@@ -134,7 +133,7 @@ func (p *proxyOwnership) restoreLocked() error {
 	if e != nil {
 		return e
 	}
-	if sameProxyOwner(have, j.Owner) {
+	if sameProxyOwner(have, j.Owner) || (j.Previous != nil && j.Previous.Server == j.Owner.Server && sameProxyOwner(have, *j.Previous)) {
 		if e = p.write(j.Prior); e != nil {
 			return e
 		}
@@ -177,7 +176,7 @@ func (p *proxyOwnership) inspect() {
 		return
 	}
 	c, e := p.read()
-	owner := systemProxyConfig{Flags: 2, Server: p.activeAddr, Bypass: "<local>;localhost;127.0.0.1;[::1]"}
+	owner := p.installedOwner
 	if e != nil || !sameProxyOwner(c, owner) {
 		p.enabled = false
 		p.message = "Другая программа изменила настройки прокси Windows."

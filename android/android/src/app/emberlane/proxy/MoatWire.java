@@ -9,18 +9,33 @@ import javax.net.ssl.*;
 /** The loopback Tor SOCKS username isolates diagnostic streams. No user credentials are used. */
 final class MoatWire {
     private static final int MAX_BODY=8192,MAX_HEADER=12000;
-    static boolean verified(int port){return verified(port,"emberlane-health");}
-    static boolean verified(int port,String tag){
-        try{Response r=request(port,tag);return r.status==200&&Boolean.TRUE.equals(new org.json.JSONObject(r.body).opt("IsTor"));
-        }catch(Exception e){return false;}
+    static final class Reading {
+        final int headersMs, firstByteMs;
+        // Kept only in memory for the local exit-country lookup; never logged or exported.
+        final String ip;
+        Reading(int headersMs,int firstByteMs,String ip){this.headersMs=headersMs;this.firstByteMs=firstByteMs;this.ip=ip;}
     }
-    static String diagnosticAddress(int port,String tag)throws Exception{
-        Response r=request(port,tag);if(r.status!=200)throw new ProbeStage.Failed("R07");
-        final org.json.JSONObject result;try{result=new org.json.JSONObject(r.body);}catch(org.json.JSONException e){throw new ProbeStage.Failed("R07");}
+    static boolean verified(int port){try { measured(port,"emberlane-health");return true; } catch(Exception e){return false;}}
+    static Reading measured(int port,String tag)throws Exception {
+        Response r=request(port,tag);
+        if(r.status!=200||r.challenge)throw new ProbeStage.Failed("R07");
+        final org.json.JSONObject result;
+        try{result=new org.json.JSONObject(r.body);}catch(org.json.JSONException e){throw new ProbeStage.Failed("R07");}
         if(!Boolean.TRUE.equals(result.opt("IsTor")))throw new ProbeStage.Failed("R03");
-        String ip=result.optString("IP","").trim();
-        if(ip.length()<3||ip.length()>48||!ip.matches("[0-9a-fA-F:.]+")||(!ip.contains(".")&&!ip.contains(":")))throw new ProbeStage.Failed("R06");
-        return ip;
+        String v=result.optString("IP","").trim();
+        return new Reading(r.headersMs,r.firstByteMs,validIp(v)?v:"");
+    }
+    static boolean validIp(String v){
+        if(v==null||v.length()<3||v.length()>45||!v.matches("[0-9a-fA-F:.]+"))return false;
+        if(!v.contains(":")){
+            String[] parts=v.split("\\.",-1);if(parts.length!=4)return false;
+            for(String p:parts)if(!p.matches("0|[1-9][0-9]{0,2}")||Integer.parseInt(p)>255)return false;
+        }
+        // Only numeric IPv4/IPv6 literals reach this call; never submit a hostname to DNS.
+        try{InetAddress a=InetAddress.getByName(v);byte[] b=a.getAddress();
+            return !a.isAnyLocalAddress()&&!a.isLoopbackAddress()&&!a.isLinkLocalAddress()&&!a.isSiteLocalAddress()&&!a.isMulticastAddress()
+                &&!(b.length==16&&(b[0]&0xfe)==0xfc)&&!(b.length==4&&(b[0]&0xff)==255&&(b[1]&0xff)==255&&(b[2]&0xff)==255&&(b[3]&0xff)==255);
+        }catch(UnknownHostException e){return false;}
     }
     private static Response request(int localPort,String args)throws IOException {
         final String host="check.torproject.org";
@@ -35,12 +50,22 @@ final class MoatWire {
                 tls.setSoTimeout(timeLeft(end));
                 tls.startHandshake();
 
-                OutputStream out=tls.getOutputStream();
-                out.write(("GET /api/ip HTTP/1.1\r\nHost: "+host+"\r\nAccept: application/json\r\nAccept-Encoding: identity\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));out.flush();
-                // Never follow redirects or retry via a raw connection.
-                return readResponse(new DeadlineInput(tls,end));
+                // TLS and SOCKS are established before either latency clock starts.
+                return exchange(tls.getOutputStream(),new DeadlineInput(tls,end),host,System::nanoTime);
             }
         }
+    }
+
+    interface Clock { long now(); }
+    static Response exchange(OutputStream out,InputStream in,String host,Clock clock)throws IOException{
+        out.write(("GET /api/ip HTTP/1.1\r\nHost: "+host+"\r\nAccept: application/json\r\nAccept-Encoding: identity\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+        out.flush();
+        long start=clock.now(); // Same start as Windows httptrace.WroteRequest.
+        return readResponse(in,2048,clock,start);
+    }
+    static int millis(long start,long end)throws IOException {
+        long d=end-start;if(d<0||d/1000000L>Integer.MAX_VALUE)throw new IOException("Invalid response timing");
+        return (int)Math.max(1L,d/1000000L);
     }
 
     static Socket connect(int localPort,String host,String args,long end) throws IOException {
@@ -74,12 +99,18 @@ final class MoatWire {
         final int status;
         final String contentType,body;
         final boolean challenge;
-        Response(int status,String contentType,String body,boolean challenge){this.status=status;this.contentType=contentType;this.body=body;this.challenge=challenge;}
+        final int headersMs,firstByteMs;
+        Response(int status,String contentType,String body,boolean challenge,int headersMs,int firstByteMs){this.headersMs=headersMs;this.firstByteMs=firstByteMs;this.status=status;this.contentType=contentType;this.body=body;this.challenge=challenge;}
     }
 
     static Response readResponse(InputStream input) throws IOException { return readResponse(input,MAX_BODY); }
-    static Response readResponse(InputStream input,int maxBody) throws IOException {
+    static Response readResponse(InputStream input,int maxBody) throws IOException {return readResponse(input,maxBody,null,0);}
+    private static Response readResponse(InputStream input,int maxBody,Clock clock,long start) throws IOException {
         BufferedInputStream in=new BufferedInputStream(input,4096);
+        // The region scan on Windows stops at the first response byte. The live
+        // display stops at complete headers. Neither includes body transfer/validation.
+        int first=-1;
+        if(clock!=null){in.mark(1);if(in.read()<0)throw new EOFException("Empty response");first=millis(start,clock.now());in.reset();}
         int[] header={MAX_HEADER};
         String status=line(in,header);
         if(!status.matches("HTTP/1\\.[01] [1-5][0-9]{2}(?: .*)?"))throw new IOException("Invalid HTTP status");
@@ -99,7 +130,8 @@ final class MoatWire {
                 default:break;
             }
         }
-        if(challenge||code==429)return new Response(code,type,"",challenge);
+        int headers=clock==null?-1:millis(start,clock.now());
+        if(challenge||code==429)return new Response(code,type,"",challenge,headers,first);
         if(!encoding.isEmpty()&&!encoding.equals("identity"))throw new IOException("Unexpected response encoding");
         ByteArrayOutputStream data=new ByteArrayOutputStream();
         if("chunked".equals(transfer)&&length.isEmpty()){
@@ -122,7 +154,7 @@ final class MoatWire {
             byte[] b=new byte[4096];int n;
             while((n=in.read(b))!=-1){if(n>maxBody-data.size())throw new IOException("Response body too large");data.write(b,0,n);}
         }else throw new IOException("Unexpected transfer encoding");
-        return new Response(code,type,new String(data.toByteArray(),StandardCharsets.UTF_8),false);
+        return new Response(code,type,new String(data.toByteArray(),StandardCharsets.UTF_8),false,headers,first);
     }
 
     private static String line(InputStream in,int[] budget) throws IOException {

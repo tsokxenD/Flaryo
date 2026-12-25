@@ -3,9 +3,8 @@
 package main
 
 import (
-	"path/filepath"
+	"os"
 	"runtime"
-	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -129,7 +128,7 @@ func ovForegroundChrome() (uintptr, uint32) {
 func ovChromePID(w uintptr) uint32 {
 	var cls [80]uint16
 	n, _, _ := ovClass.Call(w, uintptr(unsafe.Pointer(&cls[0])), uintptr(len(cls)))
-	if n == 0 || !ovChromeClass(syscall.UTF16ToString(cls[:])) {
+	if n == 0 || (!ovChromeClass(syscall.UTF16ToString(cls[:])) && syscall.UTF16ToString(cls[:]) != "MozillaWindowClass") {
 		return 0
 	}
 	var pid uint32
@@ -145,7 +144,7 @@ func ovChromePID(w uintptr) uint32 {
 	var buf [1024]uint16
 	l := uint32(len(buf))
 	ok, _, _ := ovExe.Call(h, 0, uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&l)))
-	if ok == 0 || l == 0 || l > uint32(len(buf)) || !strings.EqualFold(filepath.Base(syscall.UTF16ToString(buf[:l])), "chrome.exe") {
+	if ok == 0 || l == 0 || l > uint32(len(buf)) || overlayBrowser(syscall.UTF16ToString(cls[:]), syscall.UTF16ToString(buf[:l]), []string{os.Getenv("ProgramFiles"), os.Getenv("ProgramFiles(x86)"), routeLocalAppData()}) == "" {
 		return 0
 	}
 	return pid
@@ -416,7 +415,7 @@ func (s *ovState) tick() {
 		s.label()
 		ovInvalidate.Call(s.win, 0, 0)
 	}
-	if s.host == "" && now.Before(s.quietUntil) {
+	if s.host == "" {
 		s.hide()
 		return
 	}

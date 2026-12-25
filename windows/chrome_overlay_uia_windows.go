@@ -136,7 +136,8 @@ func newOvReader() *ovReader {
 	r.automation.call(16, uintptr(unsafe.Pointer(&r.walker)))
 	return r
 }
-func ovClassCondition(a *ovCom, name string) *ovCom {
+func ovClassCondition(a *ovCom, name string) *ovCom { return ovStringCondition(a, 30012, name) }
+func ovStringCondition(a *ovCom, prop uintptr, name string) *ovCom {
 	bs, _, _ := ovAlloc.Call(uintptr(unsafe.Pointer(trayUTF16(name))))
 	if bs == 0 {
 		return nil
@@ -144,7 +145,7 @@ func ovClassCondition(a *ovCom, name string) *ovCom {
 	defer ovFree.Call(bs)
 	v := ovVariant{vt: 8, val: bs}
 	var cond *ovCom
-	a.call(23, 30012, uintptr(unsafe.Pointer(&v)), uintptr(unsafe.Pointer(&cond)))
+	a.call(23, prop, uintptr(unsafe.Pointer(&v)), uintptr(unsafe.Pointer(&cond)))
 	return cond
 }
 func (r *ovReader) forget() { r.forgetTabs(); r.edit.release(); r.edit = nil; r.hwnd = 0; r.pid = 0 }
@@ -217,6 +218,24 @@ func (r *ovReader) find(hwnd uintptr, pid uint32) *ovCom {
 			return edit
 		}
 		edit.release()
+	}
+	// Native address-bar IDs exposed by Gecko and some Chromium providers.
+	// Never use a localized heuristic such as the first edit with an address-like
+	// value; reject page content even if it advertises a matching accessibility ID.
+	for _, id := range []string{"urlbar-input", "addressEditBox", "address-bar-input"} {
+		cond := ovStringCondition(r.automation, 30011, id)
+		if cond == nil {
+			continue
+		}
+		edit = nil
+		ok := root.call(5, 4, uintptr(unsafe.Pointer(cond)), uintptr(unsafe.Pointer(&edit)))
+		cond.release()
+		if ok && edit != nil {
+			if r.nativeEdit(root, edit, hwnd, pid) {
+				return edit
+			}
+			edit.release()
+		}
 	}
 	// Some UIA providers report the edit as a generic text field. Accept only
 	// the sole edit under a verified native LocationBarView, never an arbitrary

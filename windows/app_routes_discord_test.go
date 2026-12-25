@@ -48,15 +48,14 @@ func TestDiscordPhoenixRoutesMatchLegacyAndSelectedMedia(t *testing.T) {
 	media := discordTestLocal + `\Discord\phoenix-2.0.101989\discord_media.exe`
 	crash := discordTestLocal + `\Discord\phoenix-2.0.101989\DiscordSystemHelper.exe`
 	family := discordRouteFamily(legacy, discordTestLocal)
-	for _, match := range []string{legacy, now, media} {
+	for _, match := range []string{legacy, now, media, crash, discordTestLocal + `\Discord\app-2.0.101989\discord_media.exe`} {
 		if family != "discord" || discordRouteFamily(match, discordTestLocal) != family {
 			t.Errorf("Discord alias failed: %q", match)
 		}
 	}
 	for _, blocked := range []string{
-		crash, discordTestLocal + `\Discord\phoenix-2.0.101989\Update.exe`,
+		discordTestLocal + `\Discord\phoenix-2.0.101989\Update.exe`,
 		discordTestLocal + `\Discord\phoenix-2.0.101989\resources\discord_media.exe`,
-		discordTestLocal + `\Discord\app-2.0.101989\discord_media.exe`,
 		discordTestLocal + `\Discord\phoenix-2.0.101989-beta\Discord.exe`,
 		discordTestLocal + `\Discord\phoenix-2.0.1019890000\Discord.exe`,
 		discordTestLocal + `\Discord\phoenix-2..101989\Discord.exe`,

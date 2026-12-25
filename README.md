@@ -4,7 +4,7 @@
 
 **Бесплатный прокси для Windows и Android.** Одной кнопкой включите соединение, выберите регион выхода и укажите, какие приложения должны подключаться напрямую. Регистрация и подписка не нужны.
 
-[**Скачать для Windows x64**](https://github.com/tsokxenD/Flaryo/releases/download/v1.0.0/Flaryo-1.0.0-Windows-Setup.zip) · [**Скачать для Android ARM64**](https://github.com/tsokxenD/Flaryo/releases/download/v1.0.0/Flaryo-1.0.0-Android.apk) · [Все выпуски](https://github.com/tsokxenD/Flaryo/releases)
+[**Скачать для Windows x64**](https://github.com/tsokxenD/Flaryo/releases/download/v1.0.1/Flaryo-1.0.1-Windows-Setup.zip) · [**Скачать для Android ARM64**](https://github.com/tsokxenD/Flaryo/releases/download/v1.0.1/Flaryo-1.0.1-Android.apk) · [Все выпуски](https://github.com/tsokxenD/Flaryo/releases)
 
 ![Главное окно Flaryo для Windows в тёмной теме](windows/docs/home.png)
 
@@ -19,9 +19,16 @@
 
 **Windows 10/11, x64.** Распакуйте ZIP, запустите `Flaryo-Setup.exe` и завершите мастер. Затем нажмите **Подключить**. Установка рассчитана на текущего пользователя; для отображения окна требуется Microsoft Edge WebView2.
 
-**Переход с Emberlane 1.0.0.** Скачайте Flaryo вручную: и у новой, и у прежней сборки номер 1.0.0, поэтому уведомления не будет. На Windows сначала завершите клиент через трей и установите поверх. На Android обновите приложение тем же APK-пакетом без удаления. Профиль, правила и настройки останутся на месте.
+**Обновление с Flaryo или Emberlane 1.0.0.** Внутри приложения проверьте новую версию в настройках или скачайте нужный файл выше. На Windows сначала завершите клиент через трей и установите поверх. На Android обновите приложение тем же APK-пакетом без удаления. Профиль, правила и настройки сохраняются.
 
 **Android 9 и новее, ARM64.** Скачайте APK из этого репозитория и подтвердите установку. Если Android попросит разрешить установку из выбранного источника, дайте разрешение только этому приложению; после установки его можно отозвать. Откройте Flaryo, нажмите **Подключить** и подтвердите системный запрос на VPN для выбранных приложений.
+
+## Что изменилось в 1.0.1
+
+- **Android:** исправлена метрика отклика HTTPS (без времени открытия SOCKS, TLS и загрузки всего тела ответа). Кнопка соединения приведена к дизайну Windows и становится зелёной после подключения. Убраны дублирующие ссылки из настроек.
+- **Windows:** улучшены прямые правила для сайтов, обработка семейств процессов, запуск Discord напрямую, поддержка доступных адресных строк браузеров, закрепление боковой панели и настройки.
+- Это измерение HTTPS, а не ICMP-пинг. Фактический результат через один регион может различаться на разных устройствах. Реальные демонстрации Discord и доступность оверлея в конкретных версиях браузеров на пользовательском ПК не подтверждены.
+- [Описание выпуска и проверок](docs/releases/v1.0.1/RELEASE.md)
 
 ## Что изменилось в 1.0.0
 
@@ -51,10 +58,10 @@
 
 - **Windows:** [код и устройство клиента](windows/README.md), [инструкция по сборке](windows/BUILD.md), [сторонние компоненты](windows/notices/README.md).
 - **Android:** [код, сборка и подпись APK](android/README.md), [сторонние компоненты](android/licenses/THIRD-PARTY.txt).
-- [Контрольные суммы установочных файлов 1.0.0](docs/releases/v1.0.0/SHA256SUMS.txt) · [все выпуски](https://github.com/tsokxenD/Flaryo/releases).
+- [Контрольные суммы установочных файлов 1.0.1](docs/releases/v1.0.1/SHA256SUMS.txt) · [все выпуски](https://github.com/tsokxenD/Flaryo/releases).
 
 Лицензии сторонних компонентов применяются к этим компонентам. Отдельная лицензия на собственный код Flaryo в этом выпуске не указана.
 
 ### English
 
-Flaryo is a free Windows and Android proxy client. Connect in one click, choose an exit country, or exclude selected apps. Windows also supports site exclusions. See the [v1.0.0 downloads](https://github.com/tsokxenD/Flaryo/releases/tag/v1.0.0) and the platform build guides above. This is an independent project, not an official Tor Project application.
+Flaryo is a free Windows and Android proxy client. Connect in one click, choose an exit country, or exclude selected apps. Windows also supports site exclusions. See the [v1.0.1 downloads](https://github.com/tsokxenD/Flaryo/releases/tag/v1.0.1) and the platform build guides above. This is an independent project, not an official Tor Project application.
