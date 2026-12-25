@@ -12,7 +12,7 @@
 
 <p>
   <img src="docs/assets/android-home-dark.png" width="260" alt="Главный экран Android: подключение выключено, тёмная тема">
-  <img src="docs/assets/android-regions-dark.png" width="260" alt="Flaryo для Android: выбор Канады на карте в тёмной теме">
+  <img src="docs/assets/android-regions-dark.png" width="260" alt="Flaryo для Android: выбор Германии на карте в тёмной теме">
 </p>
 
 ## Быстрый старт
