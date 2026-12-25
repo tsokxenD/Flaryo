@@ -1,6 +1,6 @@
 Unicode true
 !ifndef APP_VERSION
-!define APP_VERSION "1.0.1"
+!define APP_VERSION "1.0.1a"
 !endif
 RequestExecutionLevel user
 SetCompressor /SOLID zlib
@@ -12,7 +12,7 @@ ManifestDPIAware true
 ; Native services remain functional even without a WebView runtime.
 InstProgressFlags smooth colored
 ShowInstDetails nevershow
-VIProductVersion "${APP_VERSION}.0"
+VIProductVersion "1.0.1.1"
 VIAddVersionKey /LANG=1049 "ProductName" "Flaryo"
 VIAddVersionKey /LANG=1049 "FileVersion" "${APP_VERSION}"
 VIAddVersionKey /LANG=1049 "LegalCopyright" "Flaryo; лицензии компонентов входят в комплект."

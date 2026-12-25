@@ -30,7 +30,7 @@ import (
 //go:embed web/*
 var assets embed.FS
 
-const version = "1.0.1"
+const version = "1.0.1a"
 
 type Settings struct {
 	SearchDirectOff  bool     `json:"searchDirectOff,omitempty"`
@@ -63,6 +63,7 @@ type application struct {
 	metrics                         *routeMetrics
 	regionScan                      regionScanner
 	updates                         *releaseChecker
+	binaryUpdate                    binaryUpdater
 	icons                           *siteIcons
 	profiles                        *profileBook
 }
@@ -219,7 +220,7 @@ func (a *application) isDirect(h string) bool {
 		return false
 	}
 	c := a.config()
-	return c.searchPresetMatches(h) || matchRule(c.Rules, h)
+	return matchRule(c.directSites(), h)
 }
 func (a *application) toggleSite(h string) (bool, error) {
 	h, e := normalizeRule(h)
@@ -228,6 +229,9 @@ func (a *application) toggleSite(h string) (bool, error) {
 	}
 	direct := false
 	e = a.edit(func(c *Settings) error {
+		if c.discordPresetMatches(h, routeLocalAppData()) {
+			return errors.New("На адрес действует правило приложения Discord. Чтобы убрать автоматический обход, верни Discord под прокси в маршрутах.")
+		}
 		if c.searchPresetMatches(h) {
 			return errors.New("Сайт входит в группу «Поисковые системы напрямую». Её можно отключить в маршрутах.")
 		}
@@ -459,7 +463,7 @@ func (a *application) serve(w http.ResponseWriter, r *http.Request) {
 				msg = pErr
 			}
 			pending := runtime.GOOS == "windows" && a.desired.Load() && s.State == "ready" && !enabled && msg == ""
-			writeJSON(w, 200, map[string]any{"tor": s, "config": map[string]any{"rules": c.Rules, "directApps": c.DirectApps, "faceitAppSelected": c.faceitAppSelected(routeLocalAppData()), "region": c.Region, "bridgeSaved": c.Bridge != "", "theme": c.Theme, "reduceMotion": c.ReduceMotion, "welcomeDone": c.WelcomeDone, "browserButton": !c.BrowserButtonOff, "autoSiteIcons": !c.SiteIconAutoOff, "searchDirectEnabled": !c.SearchDirectOff}, "proxy": map[string]any{"enabled": enabled, "pending": pending, "message": msg}, "routing": a.router.routeSummary(), "metrics": a.metrics.snapshot(), "regionScan": a.regionScan.snapshot(time.Now()), "profiles": a.profiles.list(), "selectedProfile": c.ProfileID, "profileReady": xrayPath() != "", "importPending": hasImportLink(a.data), "version": version, "siteIconRev": a.icons.revision(), "update": a.updates.view(), "searchDirectEnabled": !c.SearchDirectOff, "searchDirectHosts": searchDirectHosts})
+			writeJSON(w, 200, map[string]any{"tor": s, "config": map[string]any{"rules": c.Rules, "directApps": c.DirectApps, "faceitAppSelected": c.faceitAppSelected(routeLocalAppData()), "discordAppSelected": c.discordSelected(routeLocalAppData()), "region": c.Region, "bridgeSaved": c.Bridge != "", "theme": c.Theme, "reduceMotion": c.ReduceMotion, "welcomeDone": c.WelcomeDone, "browserButton": !c.BrowserButtonOff, "autoSiteIcons": !c.SiteIconAutoOff, "searchDirectEnabled": !c.SearchDirectOff}, "proxy": map[string]any{"enabled": enabled, "pending": pending, "message": msg}, "routing": a.router.routeSummary(), "metrics": a.metrics.snapshot(), "regionScan": a.regionScan.snapshot(time.Now()), "profiles": a.profiles.list(), "selectedProfile": c.ProfileID, "profileReady": xrayPath() != "", "importPending": hasImportLink(a.data), "version": version, "siteIconRev": a.icons.revision(), "update": a.updates.view(), "binaryUpdate": a.binaryUpdate.view(), "searchDirectEnabled": !c.SearchDirectOff, "searchDirectHosts": searchDirectHosts})
 			return
 		case "api/apps":
 			offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
@@ -544,6 +548,10 @@ func (a *application) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		case "applySetupRoutes":
 			e = a.applySetupRoutes(req.Hosts, req.Paths, checkSetupApps)
+		case "updateInstall":
+			e = a.startBinaryUpdate(req.Host)
+		case "updateCancel":
+			e = a.binaryUpdate.stop()
 		case "updateCheck":
 			if a.updates != nil {
 				a.updates.start(true)
@@ -652,6 +660,8 @@ func startup() error {
 	noBrowser := flag.Bool("no-browser", false, "QA: no Windows desktop integration")
 	dataDir := flag.String("data-dir", "", "Override local storage directory")
 	readyFile := flag.String("ready-file", "", "QA: record private dashboard URL")
+	healthStage := flag.String("update-health", "", "Updater-owned health stage basename")
+	resumeUpdate := flag.String("resume-update", "off", "Resume the actual pre-update route: off/builtin/profile")
 	restore := flag.Bool("restore-proxy", false, "Restore system proxy if still owned by Flaryo")
 	flag.Parse()
 	root := *dataDir
@@ -750,6 +760,7 @@ func startup() error {
 	defer a.regionScan.close()
 	a.updates = newReleaseChecker(root, updateRepository, version, a.fetchRelease, openPublicRelease)
 	defer a.updates.close()
+	defer a.binaryUpdate.close()
 	if !*noBrowser {
 		a.updates.autoLoop()
 	}
@@ -804,6 +815,16 @@ func startup() error {
 			defer stopOverlay()
 		}
 		a.window.open(a.dashboard(), root)
+		if *healthStage != "" {
+			if e := markBinaryUpdateHealthy(exe, *healthStage); e != nil {
+				return e
+			}
+		}
+		if *resumeUpdate == "builtin" {
+			go a.connectBuiltin()
+		} else if *resumeUpdate == "profile" {
+			go a.connect()
+		}
 	} else if *readyFile == "" {
 		fmt.Println(a.dashboard())
 	}

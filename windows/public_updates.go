@@ -45,36 +45,39 @@ func windowsReleaseAsset(tag string) string {
 }
 
 var repositoryPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$`)
-var stableReleasePattern = regexp.MustCompile(`^v?(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$`)
+var stableReleasePattern = regexp.MustCompile(`^v?(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})([a-z]?)$`)
 
 type publicRelease struct {
 	Tag    string `json:"tag_name"`
 	Draft  bool   `json:"draft"`
 	Pre    bool   `json:"prerelease"`
 	Assets []struct {
-		Name  string `json:"name"`
-		State string `json:"state"`
-		Size  int64  `json:"size"`
-		URL   string `json:"browser_download_url"`
+		Name   string `json:"name"`
+		State  string `json:"state"`
+		Size   int64  `json:"size"`
+		URL    string `json:"browser_download_url"`
+		Digest string `json:"digest"`
 	} `json:"assets"`
 }
 type updateStatus struct {
-	State     string `json:"state"`
-	Latest    string `json:"latest,omitempty"`
-	URL       string `json:"url,omitempty"`
-	Asset     string `json:"asset,omitempty"`
-	CheckedAt int64  `json:"checkedAt,omitempty"`
-	Reason    string `json:"reason,omitempty"`
-	RetryAt   int64  `json:"retryAt,omitempty"`
+	State       string `json:"state"`
+	Latest      string `json:"latest,omitempty"`
+	URL         string `json:"url,omitempty"`
+	Asset       string `json:"asset,omitempty"`
+	CheckedAt   int64  `json:"checkedAt,omitempty"`
+	Reason      string `json:"reason,omitempty"`
+	RetryAt     int64  `json:"retryAt,omitempty"`
+	Installable bool   `json:"installable,omitempty"`
 }
 type updateSaved struct {
-	SourceRepo string `json:"sourceRepo,omitempty"`
-	AssetName  string `json:"assetName,omitempty"`
-	Repo       string `json:"repo"`
-	At         int64  `json:"checkedAt"`
-	Tag        string `json:"tag,omitempty"`
-	Failure    string `json:"failure,omitempty"`
-	RetryAt    int64  `json:"retryAt,omitempty"`
+	SourceRepo   string `json:"sourceRepo,omitempty"`
+	BinaryDigest string `json:"binaryDigest,omitempty"`
+	AssetName    string `json:"assetName,omitempty"`
+	Repo         string `json:"repo"`
+	At           int64  `json:"checkedAt"`
+	Tag          string `json:"tag,omitempty"`
+	Failure      string `json:"failure,omitempty"`
+	RetryAt      int64  `json:"retryAt,omitempty"`
 }
 type releaseFetch func(context.Context, string) (publicRelease, error)
 type releaseChecker struct {
@@ -92,18 +95,18 @@ type releaseChecker struct {
 }
 
 func newerRelease(a, b string) bool {
-	if !stableReleasePattern.MatchString(a) || !stableReleasePattern.MatchString(b) {
+	x, y := stableReleasePattern.FindStringSubmatch(a), stableReleasePattern.FindStringSubmatch(b)
+	if x == nil || y == nil {
 		return false
 	}
-	x, y := strings.Split(strings.TrimPrefix(a, "v"), "."), strings.Split(strings.TrimPrefix(b, "v"), ".")
-	for i := range x {
+	for i := 1; i <= 3; i++ {
 		m, _ := strconv.Atoi(x[i])
 		n, _ := strconv.Atoi(y[i])
 		if m != n {
 			return m > n
 		}
 	}
-	return false
+	return x[4] > y[4]
 }
 func (c *releaseChecker) safeURL(tag string) (string, string) {
 	if !repositoryPattern.MatchString(c.repo) || !stableReleasePattern.MatchString(tag) || !strings.HasPrefix(tag, "v") {
@@ -148,6 +151,7 @@ func (c *releaseChecker) snapshot() updateStatus {
 	v := updateStatus{State: c.state, CheckedAt: c.entry.At, Reason: c.entry.Failure, RetryAt: c.entry.RetryAt}
 	if u, asset := c.safeURL(c.entry.Tag); u != "" {
 		v.Latest = strings.TrimPrefix(c.entry.Tag, "v")
+		v.Installable = c.entry.BinaryDigest != ""
 		if newerRelease(c.entry.Tag, c.local) {
 			v.URL = u
 			v.Asset = asset
@@ -245,6 +249,9 @@ func (c *releaseChecker) start(manual bool) {
 		}
 		if e == nil && ctx.Err() == nil && !r.Draft && !r.Pre && ok {
 			c.entry.Tag = r.Tag
+			if asset, ok := verifiedBinaryAsset(r, r.Tag); ok {
+				c.entry.BinaryDigest = asset.Digest
+			}
 			c.entry.Failure = ""
 			if newerRelease(r.Tag, c.local) {
 				c.state = "available"

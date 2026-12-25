@@ -1,0 +1,21 @@
+{
+  "repository": "tsokxenD/Flaryo",
+  "tag": "v1.0.1a",
+  "assets": [
+    {
+      "asset": "Flaryo-1.0.1a-Windows-Setup.zip",
+      "bytes": 23507957,
+      "sha256": "3a1350ce4be6016b0649e1a2f639fc3d3e0b5b3bf8e80b38344d81e01fb5e4f6"
+    },
+    {
+      "asset": "Flaryo-1.0.1a-Windows-Update.zip",
+      "bytes": 6393049,
+      "sha256": "706e5c3bfc4f0745ac6f613f62ecf39c9a95ef481a07fb0c78f8fc7eaa1dab02"
+    },
+    {
+      "asset": "Flaryo-1.0.1a-Android.apk",
+      "bytes": 19348436,
+      "sha256": "f01a7a98ac85901ff4af1f42b259ba5ec54d4ff1b570f162738d2247fb4764e6"
+    }
+  ]
+}

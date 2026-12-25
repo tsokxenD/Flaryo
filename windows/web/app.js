@@ -226,7 +226,7 @@ function updateAppRow(rec,a,isDirect,disabled){
  const states=a.family?(a.running?'Группа · открыто':'Группа приложений'):(a.running===true?'Открыто':a.running===false?'Не открыто':'Не проверено');
  rec.launch.hidden=!(isDirect&&typeof a.family==='string'&&/^Discord(?:$| )/.test(a.family));rec.pathValue=a.path;rec.pageOffset=a.pageOffset;rec.direct=isDirect;rec.iconRaw=a.icon||rec.iconRaw;
  rec.nm.textContent===a.name||(rec.nm.textContent=a.name);
- rec.path.textContent===a.path||(rec.path.textContent=a.path);
+ const isDiscord=typeof a.family==='string'&&/^Discord(?:$| )/.test(a.family);const note=isDiscord?(isDirect?'Домены Discord напрямую · ':'')+((a.aliases||[]).length+1)+' файлов программы':a.path;rec.path.textContent===note||(rec.path.textContent=note);
  rec.title.title===a.path||(rec.title.title=a.path);
  rec.runtime.textContent===states||(rec.runtime.textContent=states);
  rec.runtime.classList.toggle('app-running',a.running===true);

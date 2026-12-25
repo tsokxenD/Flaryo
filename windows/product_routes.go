@@ -11,7 +11,7 @@ func discordRelativeExe(p []string) bool {
 	if len(p) != 4 || p[0] != "modules" || !discordHelperName(p[3]) {
 		return false
 	}
-	for _, mod := range []string{"discord_voice", "discord_utils", "discord_hook", "discord_desktop_core"} {
+	for _, mod := range []string{"discord_voice", "discord_utils", "discord_hook", "discord_desktop_core", "discord_clips"} {
 		if p[2] != mod {
 			continue
 		}
@@ -36,7 +36,7 @@ func discordRelativeExe(p []string) bool {
 }
 func discordHelperName(exe string) bool {
 	switch exe {
-	case "discord_media.exe", "discord_voice.exe", "discordsystemhelper.exe", "discordcrashhandler.exe", "discordcrashreporter.exe", "discordhelper.exe", "discord helper.exe", "discord_crash_handler.exe", "discordcrash.exe", "crashpad_handler.exe", "discordhookhelper.exe", "discordhookhelper64.exe", "discord system helper.exe", "discord crash handler.exe":
+	case "discord_media.exe", "discord_voice.exe", "discordsystemhelper.exe", "discordcrashhandler.exe", "discordcrashreporter.exe", "discordhelper.exe", "discord helper.exe", "discord_crash_handler.exe", "discordcrash.exe", "crashpad_handler.exe", "discordhookhelper.exe", "discordhookhelper64.exe", "discord system helper.exe", "discord crash handler.exe", "discord helper (crash handler).exe", "video-codec-probe.exe", "discord_clips.exe":
 		return true
 	}
 	return false

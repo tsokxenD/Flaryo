@@ -351,6 +351,55 @@ func arDiscordApps(out map[string]RouteApp) {
 				continue
 			}
 			a := RouteApp{Path: p, Name: name}
+			// Inspect only the bounded, recognized Discord installation layout.
+			// This is metadata discovery, not an executable scan of the disk.
+			verdir := filepath.Dir(p)
+			if h, er := os.Open(verdir); er == nil {
+				helpers, _ := h.ReadDir(128)
+				h.Close()
+				for _, file := range helpers {
+					if !file.IsDir() && discordHelperName(strings.ToLower(file.Name())) {
+						candidate := filepath.Join(verdir, file.Name())
+						if arLocalExe(candidate) {
+							out[strings.ToLower(candidate)] = RouteApp{Path: candidate, Name: name}
+						}
+					}
+				}
+			}
+			mods := filepath.Join(verdir, "modules")
+			if arLocalNode(mods, true) {
+				if h, er := os.Open(mods); er == nil {
+					modules, _ := h.ReadDir(128)
+					h.Close()
+					for _, module := range modules {
+						if !module.IsDir() {
+							continue
+						}
+						v := strings.ToLower(module.Name())
+						stem, _, _ := strings.Cut(v, "-")
+						if stem != "discord_voice" && stem != "discord_utils" && stem != "discord_hook" && stem != "discord_desktop_core" && stem != "discord_clips" {
+							continue
+						}
+						nested := filepath.Join(mods, module.Name(), stem)
+						if !arLocalNode(nested, true) {
+							continue
+						}
+						if n, er := os.Open(nested); er == nil {
+							entries, _ := n.ReadDir(64)
+							n.Close()
+							for _, file := range entries {
+								if file.IsDir() {
+									continue
+								}
+								candidate := filepath.Join(nested, file.Name())
+								if discordRouteFamily(candidate, local) != "" && arLocalExe(candidate) {
+									out[strings.ToLower(candidate)] = RouteApp{Path: candidate, Name: name}
+								}
+							}
+						}
+					}
+				}
+			}
 			if best.Path == "" || routeAppPrefer(a, best, true) {
 				best = a
 			}

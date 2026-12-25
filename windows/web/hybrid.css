@@ -488,3 +488,10 @@ html[data-setup-underlay] #shell,html[data-setup-underlay] #rail{animation:setup
 [data-panel="prefs"] .prefs-more{margin-top:4px}
 [data-panel="prefs"]>.prefs-more{margin-top:18px}
 @container(max-width:650px){[data-panel="prefs"] .prefs-grid{gap:22px}}
+
+#update-progress{display:block;width:100%;height:6px;accent-color:var(--hot);border-radius:5px;overflow:hidden}
+#update-progress[hidden]{display:none}
+.update-confirm-actions{display:flex;gap:12px;justify-content:flex-end;margin-top:20px}
+
+#update-progress::-webkit-progress-bar{background:var(--well);border-radius:5px}
+#update-progress::-webkit-progress-value{background:var(--hot);border-radius:5px}

@@ -43,7 +43,9 @@ public final class MainActivity extends Activity{
   @JavascriptInterface public String releaseStatus(){return releases.json();}
   @JavascriptInterface public void checkRelease(){runOnUiThread(()->{if(shown)releases.check(true);});}
   @JavascriptInterface public void autoRelease(boolean enabled){runOnUiThread(()->{if(shown)releases.auto(enabled);});}
-  @JavascriptInterface public void openRelease(){runOnUiThread(()->{if(!shown)return;String page=releases.destination();if(!page.isEmpty())try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(page)).addCategory(Intent.CATEGORY_BROWSABLE));}catch(ActivityNotFoundException ignored){}});}
+  @JavascriptInterface public void openRelease(){runOnUiThread(()->{if(shown)releases.download();});}
+  @JavascriptInterface public void cancelReleaseDownload(){runOnUiThread(()->{if(shown)releases.cancelDownload();});}
+
   @JavascriptInterface public String regionChecks(){return regionChecks.json();}
   @JavascriptInterface public void startRegionChecks(){runOnUiThread(()->{if(shown&&!isFinishing())regionChecks.start();});}
   @JavascriptInterface public void cancelRegionChecks(){runOnUiThread(()->regionChecks.cancel());}
@@ -55,7 +57,7 @@ public final class MainActivity extends Activity{
  private boolean launching(){return !operation.isEmpty()&&SystemClock.elapsedRealtime()-sent<2300;}
  private void begin(){if(!shown||TunnelService.locked()||consent.pending()||launching())return;try{problem="";Routes.check(this,Routes.read(this));Intent need=android.net.VpnService.prepare(this);if(need!=null){ownRequest=consent.begin("start");startActivityForResult(need,ownRequest);}else launch();}catch(Exception e){consent.cancel();ownRequest=-1;problem="Подключение не началось. Проверь разрешение и выбор приложений.";}}
  private void launch(){try{operation="start";sent=SystemClock.elapsedRealtime();startForegroundService(new Intent(this,TunnelService.class));}catch(RuntimeException e){operation="";problem="Android не разрешил запустить сервис.";}}
- protected void onActivityResult(int id,int code,Intent data){super.onActivityResult(id,code,data);if(!VpnConsent.ours(id)||id!=ownRequest)return;ownRequest=-1;if(consent.finish(id)==null)return;if(code==RESULT_OK&&android.net.VpnService.prepare(this)==null)launch();else problem="Разрешение VPN не получено. Можно попробовать снова.";}
+ protected void onActivityResult(int id,int code,Intent data){super.onActivityResult(id,code,data);if(releases!=null&&releases.activityResult(id,code))return;if(!VpnConsent.ours(id)||id!=ownRequest)return;ownRequest=-1;if(consent.finish(id)==null)return;if(code==RESULT_OK&&android.net.VpnService.prepare(this)==null)launch();else problem="Разрешение VPN не получено. Можно попробовать снова.";}
  protected void onSaveInstanceState(Bundle b){b.putInt("consent",ownRequest);super.onSaveInstanceState(b);}
  public void onBackPressed(){if(view==null){super.onBackPressed();return;}view.evaluateJavascript("Boolean(window.emberBack && window.emberBack())",r->{if(!"true".equals(r))moveTaskToBack(true);});}
  @Override public void onConfigurationChanged(android.content.res.Configuration c){super.onConfigurationChanged(c);if(view!=null)view.evaluateJavascript("window.emberThemeChanged && window.emberThemeChanged()",null);}

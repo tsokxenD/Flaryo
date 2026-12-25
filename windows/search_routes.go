@@ -10,7 +10,51 @@ var searchDirectHosts = []string{
 	"bing.com", "www.bing.com", "duckduckgo.com", "www.duckduckgo.com",
 }
 
-func (c Settings) directSites() []Rule {
+func (c Settings) directSites() []Rule { return c.directSitesFor(routeLocalAppData()) }
+func (c Settings) discordSelected(local string) bool {
+	for _, path := range c.DirectApps {
+		if discordRouteFamily(path, local) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+var discordDirectHosts = []string{"discord.com", "discord.gg", "discord.media", "discordapp.com", "discordapp.net"}
+
+func (c Settings) discordPresetMatches(h, local string) bool {
+	if !c.discordSelected(local) {
+		return false
+	}
+	for _, name := range discordDirectHosts {
+		if matchRule([]Rule{{Host: name, Subdomains: true}}, h) {
+			return true
+		}
+	}
+	return false
+}
+func (c Settings) directSitesFor(local string) []Rule {
+	base := c.userDirectSites()
+	if !c.discordSelected(local) {
+		return base
+	}
+	sites := append([]Rule(nil), base...)
+	for _, h := range discordDirectHosts {
+		found := false
+		for i, r := range sites {
+			if r.Host == h {
+				sites[i].Subdomains = true
+				found = true
+				break
+			}
+		}
+		if !found {
+			sites = append(sites, Rule{Host: h, Subdomains: true})
+		}
+	}
+	return sites
+}
+func (c Settings) userDirectSites() []Rule {
 	if c.SearchDirectOff {
 		return c.Rules
 	}

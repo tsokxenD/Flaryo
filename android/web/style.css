@@ -93,3 +93,5 @@ html[data-reduced=true] .win-dial .dial-runner,html[data-reduced=true] .win-dial
 html[data-reduced=true] .win-dial .dial-trace{animation:none}
 @media (prefers-reduced-motion:reduce){.win-dial .dial-runner,.win-dial .dial-seal{display:none!important}.win-dial .dial-trace{animation:none!important}}
 @media(max-height:550px){.win-dial{width:158px}}
+
+.release-progress[hidden],.release-progress progress[hidden],.release-actions [hidden]{display:none!important}.release-progress{margin:10px 0 2px}.release-progress progress{width:100%;height:7px;display:block;appearance:none;-webkit-appearance:none;border:0;border-radius:20px;overflow:hidden;background:var(--line);accent-color:var(--ember)}.release-progress progress::-webkit-progress-bar{background:var(--line);border-radius:20px}.release-progress progress::-webkit-progress-value{background:var(--ember);border-radius:20px}.release-detail{font-size:12px;line-height:1.55;margin-top:5px;color:var(--fg)}.release-main:disabled{opacity:.75}.release-actions{flex-wrap:wrap}

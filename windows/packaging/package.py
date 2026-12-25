@@ -9,6 +9,8 @@ REL=ROOT/'release'
 REL.mkdir(exist_ok=True)
 NSIS=Path(os.environ.get('MAKENSIS',ROOT/'toolkit/nsis-root/usr/bin/makensis'))
 SEVEN=Path(os.environ.get('SEVENZIP',ROOT/'toolkit/seven/usr/lib/7zip/7z'))
+goenv=dict(os.environ, GOOS="windows", GOARCH="amd64", CGO_ENABLED="0")
+subprocess.run(["go","build","-buildvcs=false","-trimpath","-ldflags","-H=windowsgui -s -w","-o",str(P/"Flaryo-Updater.exe"),"./packaging/updatehelper"],cwd=ROOT,env=goenv,check=True)
 files=sorted(f for f in P.rglob('*') if f.is_file() and not f.is_symlink())
 assert all(not re.search(r'[\x00-\x1f"$]',str(f.relative_to(P))) for f in files)
 assert all((P/k).is_file() for k in ('Emberlane.exe','Emberlane.ico','tor-runtime/tor/tor.exe','tor-runtime/tor/pluggable_transports/lyrebird.exe','tor-runtime/data/geoip'))
@@ -54,12 +56,23 @@ assert not list(verify.rglob('flaryo-rail.bmp'))
 for f in files:
     d=verify/'$PLUGINSDIR'/'files'/f.relative_to(P)
     assert d.is_file() and sha(d)==sha(f),str(d)
-zname=REL/'Flaryo-1.0.1-Windows-Setup.zip'
+zname=REL/'Flaryo-1.0.1a-Windows-Setup.zip'
 with zipfile.ZipFile(zname,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as z:
     z.write(out,out.name)
     z.writestr('Установка.txt',(S/'Установка.txt').read_text().encode('utf-8-sig'))
 with zipfile.ZipFile(zname) as z:
     assert not z.testzip() and hashlib.sha256(z.read(out.name)).hexdigest()==sha(out)
-m={x.name:{'bytes':x.stat().st_size,'sha256':sha(x)} for x in [out,zname,P/'Emberlane.exe',P/'tor-runtime/tor/tor.exe',P/'tor-runtime/tor/pluggable_transports/lyrebird.exe']}
+# In-app updates are not NSIS packages. Both binaries are the very same
+# files extracted and verified above; no shortcuts, runtime or user files.
+update=REL/'Flaryo-1.0.1a-Windows-Update.zip'
+bins=[P/'Flaryo-Updater.exe',P/'Emberlane.exe']
+entries=[{'name':f.name,'size':f.stat().st_size,'sha256':sha(f)} for f in bins]
+with zipfile.ZipFile(update,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as z:
+    z.writestr('manifest.json',json.dumps({'version':'1.0.1a','files':entries},separators=(',',':')))
+    for f in bins:z.write(f,f.name)
+with zipfile.ZipFile(update) as z:
+    assert not z.testzip()
+    for f in bins: assert hashlib.sha256(z.read(f.name)).hexdigest()==sha(f)
+m={x.name:{'bytes':x.stat().st_size,'sha256':sha(x)} for x in [out,zname,update,P/'Emberlane.exe',P/'tor-runtime/tor/tor.exe',P/'tor-runtime/tor/pluggable_transports/lyrebird.exe']}
 (REL/'checksum.json').write_text(json.dumps(m,indent=2))
 print(json.dumps(m,indent=2))

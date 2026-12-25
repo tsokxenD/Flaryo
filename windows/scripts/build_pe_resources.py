@@ -19,8 +19,8 @@ def version_node(key,value=b'',kind=1,children=()):
     struct.pack_into('<H',out,0,len(out))
     return bytes(out)
 def version_data(version):
-    major,minor,patch=map(int,version.split('.'))
-    high,low=(major<<16)|minor,patch<<16
+    numeric=re.match(r'^(\d+)\.(\d+)\.(\d+)([a-z]?)$',version); major,minor,patch=map(int,numeric.groups()[:3]); rev=ord(numeric.group(4))-ord('a')+1 if numeric.group(4) else 0
+    high,low=(major<<16)|minor,(patch<<16)|rev
     vi=P('<13I',0xfeef04bd,0x10000,high,low,high,low,0x3f,0,0x40004,1,0,0,0)
     fields={'FileDescription':'Flaryo for Windows','InternalName':'Flaryo','OriginalFilename':'Emberlane.exe','ProductName':'Flaryo','FileVersion':version,'ProductVersion':version}
     strings=version_node('040904B0',children=[version_node(k,utf16(v)) for k,v in fields.items()])
@@ -34,7 +34,7 @@ def resources():
         p=6+i*16
         sz,loc=struct.unpack_from('<II',ico,p+8);image=ico[loc:loc+sz];assert len(image)==sz
         names[i+2]={1033:image};group.extend(ico[p:p+12]+P('<H',i+2))
-    v=re.search(r'^const version = "(\d+\.\d+\.\d+)"$',(ROOT/'app.go').read_text(),re.M).group(1)
+    v=re.search(r'^const version = "(\d+\.\d+\.\d+[a-z]?)"$',(ROOT/'app.go').read_text(),re.M).group(1)
     return {3:names,14:{1:{1033:bytes(group)}},16:{1:{1033:version_data(v)}}}
 def generate():
     section=bytearray();leaves=[]
