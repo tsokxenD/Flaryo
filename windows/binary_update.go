@@ -321,7 +321,7 @@ func (a *application) installBinaryUpdate(ctx context.Context, expected string) 
 		} else if resumeMode == "profile" {
 			a.connect()
 		}
-		return errors.New("Не удалось открыть модуль обновления; файлы не заменены")
+		return fmt.Errorf("Не удалось подтвердить модуль обновления; файлы не заменены: %w", e)
 	}
 	keep = true
 	a.quit()

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math/rand/v2"
 	"net"
 	"net/http"
 	"os"
@@ -48,10 +49,12 @@ var repositoryPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za
 var stableReleasePattern = regexp.MustCompile(`^v?(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})([a-z]?)$`)
 
 type publicRelease struct {
-	Tag    string `json:"tag_name"`
-	Draft  bool   `json:"draft"`
-	Pre    bool   `json:"prerelease"`
-	Assets []struct {
+	etag        string
+	notModified bool
+	Tag         string `json:"tag_name"`
+	Draft       bool   `json:"draft"`
+	Pre         bool   `json:"prerelease"`
+	Assets      []struct {
 		Name   string `json:"name"`
 		State  string `json:"state"`
 		Size   int64  `json:"size"`
@@ -70,6 +73,8 @@ type updateStatus struct {
 	Installable bool   `json:"installable,omitempty"`
 }
 type updateSaved struct {
+	ETag         string `json:"etag,omitempty"`
+	Failures     int    `json:"failures,omitempty"`
 	SourceRepo   string `json:"sourceRepo,omitempty"`
 	BinaryDigest string `json:"binaryDigest,omitempty"`
 	AssetName    string `json:"assetName,omitempty"`
@@ -92,6 +97,7 @@ type releaseChecker struct {
 	state             string
 	entry             updateSaved
 	closed            bool
+	now               func() time.Time
 }
 
 func newerRelease(a, b string) bool {
@@ -126,10 +132,16 @@ func (c *releaseChecker) safeURL(tag string) (string, string) {
 }
 func newReleaseChecker(root, repo, local string, f releaseFetch, launch func(string) error) *releaseChecker {
 	ctx, stop := context.WithCancel(context.Background())
-	c := &releaseChecker{root: root, repo: repo, local: local, fetch: f, launch: launch, ctx: ctx, stop: stop, state: "idle"}
+	c := &releaseChecker{root: root, repo: repo, local: local, fetch: f, launch: launch, ctx: ctx, stop: stop, state: "idle", now: time.Now}
 	if data, e := os.ReadFile(filepath.Join(root, "public-updates.json")); e == nil && len(data) < 2048 {
 		var r updateSaved
 		if json.Unmarshal(data, &r) == nil && (r.Repo == repo || repo == updateRepository && r.Repo == legacyUpdateRepository) && r.At > 0 && r.At <= time.Now().Unix()+300 {
+			if !validReleaseETag(r.ETag) {
+				r.ETag = ""
+			}
+			if r.Failures < 0 || r.Failures > 8 {
+				r.Failures = 0
+			}
 			c.entry = r
 			if r.Failure != "" {
 				c.state = "error"
@@ -187,17 +199,32 @@ func (c *releaseChecker) start(manual bool) {
 	if c.closed || c.cancel != nil || c.fetch == nil || !repositoryPattern.MatchString(c.repo) {
 		return
 	}
-	now := time.Now()
+	now := c.now()
 	age := now.Sub(time.Unix(c.entry.At, 0))
-	if c.entry.RetryAt > now.Unix() {
+	// Manual checks are immediate when no request is in flight, except a
+	// mandatory GitHub retry window. Background failures use backoff; normal
+	// checks share one persisted four-minute minimum interval.
+	if c.entry.RetryAt > now.Unix() && (!manual || c.entry.Failure == "rate_limit") {
 		return
 	}
-	if c.entry.At != 0 && ((manual && age < 8*time.Second) || (!manual && age < 24*time.Hour)) {
+	if !manual && c.entry.At != 0 && c.entry.RetryAt == 0 && age < releaseAutoInterval {
 		return
 	}
-	priorTag := c.entry.Tag
-	c.entry = updateSaved{Repo: c.repo, Tag: priorTag, At: now.Unix(), Failure: "interrupted"}
-	c.state = "checking"
+	prior := c.entry
+	conditional := ""
+	if prior.Failure == "" && validReleaseETag(prior.ETag) {
+		if u, _ := c.safeURL(prior.Tag); u != "" {
+			conditional = prior.ETag
+		}
+	}
+	c.entry = updateSaved{Repo: c.repo, Tag: prior.Tag, At: now.Unix(), Failure: "interrupted", Failures: prior.Failures}
+	// Do not blink the already visible, validated update banner during routine
+	// revalidation. Manual checks retain the existing "Проверяем…" UI.
+	if !manual && c.state == "available" && conditional != "" {
+		c.entry.SourceRepo, c.entry.AssetName, c.entry.BinaryDigest = prior.SourceRepo, prior.AssetName, prior.BinaryDigest
+	} else {
+		c.state = "checking"
+	}
 	c.saveLocked()
 	ctx, cancel := context.WithTimeout(c.ctx, releaseProxyBudget)
 	c.cancel = cancel
@@ -205,7 +232,7 @@ func (c *releaseChecker) start(manual bool) {
 	go func() {
 		defer c.wg.Done()
 		defer cancel()
-		r, e := c.fetch(ctx, latestEndpoint(c.repo))
+		r, e := c.fetch(context.WithValue(ctx, releaseETagKey{}, conditional), latestEndpoint(c.repo))
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		c.cancel = nil
@@ -215,6 +242,23 @@ func (c *releaseChecker) start(manual bool) {
 		c.state = "error"
 		if e == nil {
 			e = ctx.Err()
+		}
+		if e == nil && r.notModified {
+			// A 304 is usable only for the same previously validated feed. Never
+			// infer asset digests or a version from an empty response.
+			if conditional == "" || r.etag != conditional {
+				e = &releaseProblem{kind: "metadata"}
+			} else {
+				c.entry = prior
+				c.entry.Repo, c.entry.At, c.entry.Failure, c.entry.RetryAt, c.entry.Failures = c.repo, c.now().Unix(), "", 0, 0
+				if newerRelease(prior.Tag, c.local) {
+					c.state = "available"
+				} else {
+					c.state = "current"
+				}
+				c.saveLocked()
+				return
+			}
 		}
 		if e != nil {
 			f := releaseFailure(e)
@@ -249,15 +293,28 @@ func (c *releaseChecker) start(manual bool) {
 		}
 		if e == nil && ctx.Err() == nil && !r.Draft && !r.Pre && ok {
 			c.entry.Tag = r.Tag
+			c.entry.BinaryDigest = ""
 			if asset, ok := verifiedBinaryAsset(r, r.Tag); ok {
 				c.entry.BinaryDigest = asset.Digest
 			}
 			c.entry.Failure = ""
+			c.entry.ETag = r.etag
+			c.entry.Failures, c.entry.RetryAt = 0, 0
 			if newerRelease(r.Tag, c.local) {
 				c.state = "available"
 			} else {
 				c.state = "current"
 			}
+		}
+		// Track bounded retry delays on all failures. A mandatory GitHub
+		// Retry-After / rate-limit reset is never shortened by local backoff.
+		if c.entry.Failure != "" {
+			c.entry.Failures = min(prior.Failures+1, 8)
+			retry := c.now().Add(releaseBackoff(c.entry.Failure, c.entry.Failures)).Unix()
+			if c.entry.RetryAt < retry {
+				c.entry.RetryAt = retry
+			}
+			c.entry.ETag = ""
 		}
 		c.saveLocked()
 	}()
@@ -408,6 +465,25 @@ func (a *application) readyUpdatePort() int {
 	defer a.router.mu.Unlock()
 	return a.router.port
 }
+
+type releaseETagKey struct{}
+
+func validReleaseETag(s string) bool {
+	if len(s) < 2 || len(s) > 512 {
+		return false
+	}
+	v := strings.TrimPrefix(s, "W/")
+	if len(v) < 2 || v[0] != '"' || v[len(v)-1] != '"' {
+		return false
+	}
+	for _, ch := range []byte(v[1 : len(v)-1]) {
+		if ch < 0x21 || ch == 0x22 || ch > 0x7e {
+			return false
+		}
+	}
+	return true
+}
+
 func githubLatest(ctx context.Context, endpoint string, tr http.RoundTripper) (publicRelease, error) {
 	var r publicRelease
 	c := http.Client{Transport: tr, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
@@ -418,11 +494,22 @@ func githubLatest(ctx context.Context, endpoint string, tr http.RoundTripper) (p
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
 	req.Header.Set("User-Agent", "Flaryo-Windows/"+version)
+	etag, _ := ctx.Value(releaseETagKey{}).(string)
+	if validReleaseETag(etag) {
+		req.Header.Set("If-None-Match", etag)
+	}
 	resp, e := c.Do(req)
 	if e != nil {
 		return r, e
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotModified {
+		if req.Header.Get("If-None-Match") == "" {
+			return r, &releaseProblem{kind: "metadata"}
+		}
+		r.notModified, r.etag = true, etag
+		return r, nil
+	}
 	if resp.StatusCode != 200 {
 		limited := resp.StatusCode == 429
 		if resp.StatusCode == 403 {
@@ -472,11 +559,33 @@ func githubLatest(ctx context.Context, endpoint string, tr http.RoundTripper) (p
 	if json.Unmarshal(b, &r) != nil {
 		return r, &releaseProblem{kind: "metadata"}
 	}
+	if raw := resp.Header.Get("ETag"); validReleaseETag(raw) {
+		r.etag = raw
+	}
 	return r, nil
 }
 
+const releaseAutoInterval = 4 * time.Minute
+
+func releaseBackoff(kind string, failures int) time.Duration {
+	if kind == "interrupted" || kind == "route_changed" {
+		return 45 * time.Second
+	}
+	if kind == "rate_limit" {
+		return time.Minute
+	}
+	// Other transient faults: 2, 4, 8, 16, then 30 minutes. A successful check
+	// resets this, and a deliberate manual check may retry normal errors.
+	return min(30*time.Minute, 2*time.Minute*time.Duration(1<<min(max(failures-1, 0), 4)))
+}
+
+func releaseWakeInterval() time.Duration {
+	return 30*time.Second + time.Duration(rand.IntN(16))*time.Second
+}
+
 // No Windows service or push registration. A still-open desktop app may check
-// again after the persisted 24-hour window; manual checks are separately bounded.
+// again within about five minutes, with randomized wake times and rate-limit backoff.
+// This scheduler runs in the tray/core independently of the dashboard process.
 func (c *releaseChecker) autoLoop() {
 	if c == nil {
 		return
@@ -491,7 +600,7 @@ func (c *releaseChecker) autoLoop() {
 	c.mu.Unlock()
 	go func() {
 		defer c.wg.Done()
-		tick := time.NewTicker(time.Hour)
+		tick := time.NewTimer(releaseWakeInterval())
 		defer tick.Stop()
 		for {
 			select {
@@ -499,6 +608,7 @@ func (c *releaseChecker) autoLoop() {
 				return
 			case <-tick.C:
 				c.start(false)
+				tick.Reset(releaseWakeInterval())
 			}
 		}
 	}()

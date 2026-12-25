@@ -95,14 +95,14 @@ func run() error {
 	// No installer, elevation, remote arguments, arbitrary replacement names or
 	// executable path supplied by the UI. Runner derives the target from its
 	// same-volume randomized staging directory.
-	if len(os.Args) != 9 {
-		return errors.New("Некорректный вызов программы обновления.")
+	if len(os.Args) != 11 {
+		return errors.New("Не подтверждён протокол обновления. Установите исправленную версию Flaryo.")
 	}
-	stage, e := os.Executable()
+	runner, e := os.Executable()
 	if e != nil {
 		return e
 	}
-	stage, e = updatebundle.CanonicalDir(filepath.Dir(stage))
+	stage, e := updatebundle.CanonicalDir(filepath.Dir(runner))
 	if e != nil || !strings.HasPrefix(filepath.Base(stage), ".flaryo-update-") {
 		return errors.New("Неизвестная папка обновления")
 	}
@@ -134,37 +134,72 @@ func run() error {
 	if e != nil || old != os.Args[6] {
 		return errors.New("Установленная версия изменилась; обновление отменено")
 	}
-	// Open original process, verify its actual creation time to avoid a reused PID.
-	h, e := windows.OpenProcess(windows.SYNCHRONIZE|windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid))
-	if e == nil {
-		defer windows.CloseHandle(h)
-		var born, dead, k, u windows.Filetime
-		var image [4096]uint16
-		n := uint32(len(image))
-		q, _, _ := windows.NewLazySystemDLL("kernel32.dll").NewProc("QueryFullProcessImageNameW").Call(uintptr(h), 0, uintptr(unsafe.Pointer(&image[0])), uintptr(unsafe.Pointer(&n)))
-		if q == 0 || !strings.EqualFold(syscall.UTF16ToString(image[:n]), exe) {
-			return errors.New("Исходный процесс Flaryo не подтверждён")
-		}
-		if windows.GetProcessTimes(h, &born, &dead, &k, &u) != nil || strconv.FormatUint(uint64(born.HighDateTime)<<32|uint64(born.LowDateTime), 10) != os.Args[8] {
-			return errors.New("Исходный процесс не подтверждён")
-		}
-		status, e := windows.WaitForSingleObject(h, 90000)
-		if e != nil || status != windows.WAIT_OBJECT_0 {
-			return errors.New("Flaryo не закрылся для обновления; файлы не менялись")
-		}
-	} else if !errors.Is(e, windows.ERROR_INVALID_PARAMETER) {
-		return errors.New("Не удалось дождаться Flaryo")
+	// The installed helper and the staged runner must be ordinary, identical
+	// files. The helper acts only on this installation, never user-supplied
+	// executable destinations or a foreign parent.
+	helper := filepath.Join(dir, "Flaryo-Updater.exe")
+	if !updatebundle.Regular(runner) {
+		return errors.New("Некорректный модуль обновления")
 	}
-	// Ensure old image still matches the original. The parent already checked
-	// the outer GitHub digest; verify again before replacing the actual binaries.
+	helperSHA, e := updatebundle.DigestFile(helper)
+	if e != nil {
+		return e
+	}
+	runnerSHA, e := updatebundle.DigestFile(runner)
+	if e != nil || runnerSHA != helperSHA {
+		return errors.New("Модуль обновления не совпал с установленным")
+	}
+	handle, e := strconv.ParseUint(os.Args[9], 10, 64)
+	if e != nil || handle == 0 || !updatebundle.ValidDigest(os.Args[10]) {
+		return errors.New("Не подтверждён сеанс обновления")
+	}
+	h := windows.Handle(handle)
+	defer windows.CloseHandle(h)
+	if e = updatebundle.ConfirmLiveParent(h, uint32(pid), os.Args[8], exe); e != nil {
+		return e
+	}
+	// Verify the full official archive before giving the parent permission to
+	// close. At this point every installed file is still untouched.
+	b, e := updatebundle.Verify(filepath.Join(stage, "archive.zip"), os.Args[4], size, os.Args[3])
+	if e != nil {
+		return e
+	}
+	if e = updatebundle.ConfirmLiveParent(h, uint32(pid), os.Args[8], exe); e != nil {
+		return e
+	}
+	if e = updatebundle.SendHandshake(os.Stdout, updatebundle.HandshakeReady, os.Args[10]); e != nil {
+		return e
+	}
+	commit := make(chan error, 1)
+	go func() { commit <- updatebundle.ReceiveHandshake(os.Stdin, updatebundle.HandshakeCommit, os.Args[10]) }()
+	timer := time.NewTimer(30 * time.Second)
+	defer timer.Stop()
+	select {
+	case e = <-commit:
+		if e != nil {
+			return errors.New("Подтверждение от Flaryo не получено; файлы не изменены")
+		}
+	case <-timer.C:
+		return errors.New("Подтверждение от Flaryo просрочено; файлы не изменены")
+	}
+	// No writes to the installation until the exact, authenticated parent
+	// kernel object has been signalled. Do not fall back to an open-by-PID path.
+	status, e := windows.WaitForSingleObject(h, 90000)
+	if e != nil || status != windows.WAIT_OBJECT_0 {
+		return errors.New("Flaryo не закрылся для обновления; файлы не менялись")
+	}
+	// Revalidate both managed paths after waiting and keep the already verified
+	// archive in memory, so a subsequent change on disk cannot substitute it.
+	if !updatebundle.Regular(exe) || !updatebundle.Regular(helper) {
+		return errors.New("Исходные файлы изменились после ожидания")
+	}
 	old, e = updatebundle.DigestFile(exe)
 	if e != nil || old != os.Args[6] {
 		return errors.New("Исходный файл изменился после ожидания")
 	}
-	b, e := updatebundle.Verify(filepath.Join(stage, "archive.zip"), os.Args[4], size, os.Args[3])
-	if e != nil {
-		_ = startApp(exe, root, resume)
-		return e
+	currentHelperSHA, e := updatebundle.DigestFile(helper)
+	if e != nil || currentHelperSHA != helperSHA {
+		return errors.New("Исходный модуль изменился после ожидания")
 	}
 	rb, e := updatebundle.Apply(dir, stage, b, replace)
 	if e != nil {

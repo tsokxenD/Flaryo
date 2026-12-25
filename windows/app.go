@@ -797,7 +797,7 @@ func startup() error {
 	}
 	if !*noBrowser {
 		initRouteCatalog(root)
-		if e = startTray(trayActions{Show: func() { a.window.open(a.dashboard(), root) }, Quit: a.quit, Toggle: func() {
+		if e = startTray(trayActions{Show: func() { a.updates.start(false); a.window.open(a.dashboard(), root) }, Quit: a.quit, Toggle: func() {
 			if a.trayCanDisconnect() {
 				if e := a.disconnect(); e != nil {
 					alert(e.Error())

@@ -54,11 +54,11 @@ func TestPublicReleasePolicy(t *testing.T) {
 	if calls.Load() != 1 || c.view().State != "available" {
 		t.Fatal("duplicate automatic check or missing cache")
 	}
-	c.entry.At = time.Now().Add(-25 * time.Hour).Unix()
+	c.entry.At = time.Now().Add(-5 * time.Minute).Unix()
 	c.start(false)
 	done(c)
 	if calls.Load() != 2 {
-		t.Fatal("24h retry missing")
+		t.Fatal("five minute retry missing")
 	}
 	for _, kind := range []string{"draft", "pre", "foreign", "android", "old"} {
 		t.Run(kind, func(t *testing.T) {
